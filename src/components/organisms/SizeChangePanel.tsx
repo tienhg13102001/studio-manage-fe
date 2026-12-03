@@ -99,10 +99,12 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
 
   return (
     <section className="mb-4 rounded-lg border bg-card max-md:mb-3.5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-2 md:px-5">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-2 md:flex-nowrap md:px-5">
+        <div className="flex min-w-0 items-center gap-2 md:flex-1">
           <Shirt className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <h3 className="font-display text-base font-bold text-foreground">Yêu cầu đổi size</h3>
+          <h3 className="whitespace-nowrap font-display text-base font-bold text-foreground">
+            Yêu cầu đổi size
+          </h3>
           {loading ? (
             <Skeleton className="h-5 w-7" />
           ) : error ? (
@@ -115,18 +117,24 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
             </span>
           ) : (
             <>
-              <Badge variant={requests.length > 0 ? 'warning' : 'neutral'} className="tabular">
+              <Badge
+                variant={requests.length > 0 ? 'warning' : 'neutral'}
+                className="shrink-0 tabular"
+              >
                 {requests.length}
               </Badge>
               {requests.length === 0 && (
-                <span className="truncate text-sm text-muted-foreground max-md:hidden">
+                <span
+                  className="truncate text-sm text-muted-foreground max-md:hidden"
+                  title="Chưa có học sinh nào gửi — gửi link cho lớp sau khi thử đồ"
+                >
                   Chưa có học sinh nào gửi — gửi link cho lớp sau khi thử đồ
                 </span>
               )}
             </>
           )}
         </div>
-        <div className="flex items-center gap-1.5 sm:ml-auto max-md:w-full max-md:flex-col max-md:items-stretch">
+        <div className="flex items-center gap-1.5 sm:ml-auto md:shrink-0 max-md:w-full max-md:flex-col max-md:items-stretch">
           <button
             type="button"
             role="switch"
@@ -153,7 +161,12 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
               />
             </span>
           </button>
-          <div className="flex gap-1.5 max-md:grid max-md:grid-cols-2">
+          <div
+            className={cn(
+              'flex gap-1.5',
+              hasRequests ? 'max-md:grid max-md:grid-cols-2' : 'max-md:flex-col',
+            )}
+          >
             <Button
               variant="ghost"
               size="sm"

@@ -774,11 +774,11 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
               )}
             </div>
             <div className="flex items-center gap-2.5">
-              <div className="relative min-w-0 flex-1 md:hidden">
+              <div className="relative min-w-0 flex-1 md:w-64 md:flex-none">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="search"
-                  className="h-10 rounded-md bg-card pl-9"
+                  className="h-10 rounded-md bg-card pl-9 md:h-9"
                   placeholder="Tìm học sinh…"
                   aria-label="Tìm học sinh"
                   value={search}
@@ -806,7 +806,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                 ? students.filter((s) => duplicateNorms.has(normalizeName(s.name)))
                 : students;
               const searchKey = foldDiacritics(search);
-              const mobileStudents = searchKey
+              const visibleStudents = searchKey
                 ? displayedStudents.filter((s) => foldDiacritics(s.name).includes(searchKey))
                 : displayedStudents;
               const studentColumns: Column<StudentResponse>[] = [
@@ -926,7 +926,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                       fill
                       dense
                       className="flex-1"
-                      data={displayedStudents}
+                      data={visibleStudents}
                       keyExtractor={(s) => s._id}
                       columns={studentColumns}
                       onRowClick={(r) => openEdit(r)}
@@ -936,14 +936,22 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                           : ''
                       }
                       emptyTitle={
-                        showDupOnly ? 'Không còn học sinh trùng tên' : 'Chưa có học sinh nào'
+                        searchKey
+                          ? 'Không tìm thấy học sinh phù hợp'
+                          : showDupOnly
+                            ? 'Không còn học sinh trùng tên'
+                            : 'Chưa có học sinh nào'
                       }
                       emptyDescription={
-                        showDupOnly ? 'Bỏ lọc để xem toàn bộ danh sách.' : undefined
+                        searchKey
+                          ? 'Thử tên khác, gõ không dấu cũng được.'
+                          : showDupOnly
+                            ? 'Bỏ lọc để xem toàn bộ danh sách.'
+                            : undefined
                       }
                       emptyIcon={<GraduationCap className="h-10 w-10 text-primary" />}
                     />
-                    {showDupOnly && displayedStudents.length === 0 && (
+                    {!searchKey && showDupOnly && displayedStudents.length === 0 && (
                       <div className="text-center mt-2">
                         <Button variant="link" size="sm" onClick={() => setShowDupOnly(false)}>
                           Hiện tất cả
@@ -954,7 +962,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
 
                   {/* Mobile cards */}
                   <div className="space-y-2.5 md:hidden">
-                    {mobileStudents.map((s) => {
+                    {visibleStudents.map((s) => {
                       const isDup = duplicateNorms.has(normalizeName(s.name));
                       const isMale = s.gender === 'male';
                       return (
@@ -1070,7 +1078,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                         </div>
                       );
                     })}
-                    {mobileStudents.length === 0 && (
+                    {visibleStudents.length === 0 && (
                       <div className="rounded-lg border bg-card py-10 text-center text-muted-foreground">
                         {searchKey ? (
                           'Không tìm thấy học sinh phù hợp'
@@ -1091,9 +1099,9 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                         )}
                       </div>
                     )}
-                    {mobileStudents.length > 0 && (
+                    {visibleStudents.length > 0 && (
                       <p className="pt-1 text-center text-[12.5px] text-muted-foreground">
-                        Hiển thị {mobileStudents.length} học sinh
+                        Hiển thị {visibleStudents.length} học sinh
                       </p>
                     )}
                   </div>
