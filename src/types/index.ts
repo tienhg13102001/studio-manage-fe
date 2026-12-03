@@ -300,6 +300,8 @@ export interface Package {
   studentsPerCrew?: number;
   description?: string;
   isPopular?: boolean;
+  /** Ẩn khỏi bảng giá trên trang giới thiệu (/portfolio). */
+  hiddenOnPortfolio?: boolean;
   /** Gói có quay MV kỷ yếu (1 thợ quay/lớp). */
   hasMv?: boolean;
   createdAt?: string;

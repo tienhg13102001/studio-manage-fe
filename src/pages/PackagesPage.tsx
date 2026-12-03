@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock, Pencil, Plus, Timer, Trash2, Users, Video, Wand2 } from 'lucide-react';
+import { Clock, Eye, EyeOff, Pencil, Plus, Timer, Trash2, Users, Video, Wand2 } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import { packageService } from '../services/packageService';
@@ -56,6 +56,7 @@ interface PackageFormValues {
   description?: string;
   isPopular?: boolean;
   hasMv?: boolean;
+  hiddenOnPortfolio?: boolean;
 }
 
 const PackagesPage = () => {
@@ -83,7 +84,7 @@ const PackagesPage = () => {
   const openCreate = () => {
     setEditing(null);
     setSelectedCostumes([]);
-    reset({ editingScope: 'full', isPopular: false, hasMv: false });
+    reset({ editingScope: 'full', isPopular: false, hasMv: false, hiddenOnPortfolio: false });
     setModalOpen(true);
   };
 
@@ -103,6 +104,7 @@ const PackagesPage = () => {
       description: pkg.description,
       isPopular: pkg.isPopular ?? false,
       hasMv: pkg.hasMv ?? false,
+      hiddenOnPortfolio: pkg.hiddenOnPortfolio ?? false,
     });
     setModalOpen(true);
   };
@@ -118,6 +120,19 @@ const PackagesPage = () => {
         toast.success('Thêm gói chụp thành công!');
       }
       setModalOpen(false);
+      dispatch(fetchPackages());
+    } catch {
+      toast.error('Có lỗi xảy ra, vui lòng thử lại.');
+    }
+  };
+
+  const togglePortfolio = async (pkg: Package) => {
+    const hidden = !pkg.hiddenOnPortfolio;
+    try {
+      await packageService.update(pkg._id, { hiddenOnPortfolio: hidden });
+      toast.success(
+        hidden ? `Đã ẩn ${pkg.name} khỏi trang chủ.` : `${pkg.name} đã hiện lại trên trang chủ.`,
+      );
       dispatch(fetchPackages());
     } catch {
       toast.error('Có lỗi xảy ra, vui lòng thử lại.');
@@ -198,6 +213,7 @@ const PackagesPage = () => {
                 className={cn(
                   'flex flex-col rounded-lg border bg-card p-5',
                   pkg.isPopular && 'border-foreground ring-1 ring-foreground',
+                  pkg.hiddenOnPortfolio && 'border-dashed',
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -207,6 +223,12 @@ const PackagesPage = () => {
                       <span className="rounded bg-foreground px-1.5 py-0.5 text-xs font-semibold text-background">
                         Phổ biến
                       </span>
+                    )}
+                    {pkg.hiddenOnPortfolio && (
+                      <Badge variant="neutral" className="gap-1">
+                        <EyeOff className="h-3 w-3" />
+                        Ẩn trên trang chủ
+                      </Badge>
                     )}
                   </div>
                   <div className="-mr-2 -mt-1.5 shrink-0">
@@ -218,6 +240,17 @@ const PackagesPage = () => {
                         onSelect: () => openEdit(pkg),
                       }}
                       actions={[
+                        {
+                          label: pkg.hiddenOnPortfolio
+                            ? 'Hiện trên trang chủ'
+                            : 'Ẩn trên trang chủ',
+                          icon: pkg.hiddenOnPortfolio ? (
+                            <Eye className="h-4 w-4" />
+                          ) : (
+                            <EyeOff className="h-4 w-4" />
+                          ),
+                          onSelect: () => togglePortfolio(pkg),
+                        },
                         {
                           label: 'Xoá gói',
                           icon: <Trash2 className="h-4 w-4" />,
@@ -438,6 +471,24 @@ const PackagesPage = () => {
                     />
                     <Label className="cursor-pointer">
                       Có <strong>quay MV kỷ yếu</strong> (1 thợ quay/lớp)
+                    </Label>
+                  </label>
+                )}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Controller
+                name="hiddenOnPortfolio"
+                control={control}
+                render={({ field }) => (
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <Checkbox
+                      checked={!!field.value}
+                      onCheckedChange={(v) => field.onChange(!!v)}
+                    />
+                    <Label className="cursor-pointer">
+                      <strong>Ẩn trên trang chủ</strong> (không hiện trong bảng giá trang giới
+                      thiệu)
                     </Label>
                   </label>
                 )}
