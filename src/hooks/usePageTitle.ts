@@ -47,6 +47,7 @@ const EXTRA_ROUTES: FlatRoute[] = [
   { path: '/login', label: 'Đăng nhập' },
   { path: '/portfolio', label: 'Giới thiệu studio' },
   { path: '/form/:customer', label: 'Thông tin học sinh' },
+  { path: '/doi-size/:customer', label: 'Đổi size trang phục' },
   { path: '/feedback', label: 'Phản hồi' },
   { path: '/feedback/:customer', label: 'Phản hồi' },
 ];

@@ -17,6 +17,7 @@ import {
   Ruler,
   School,
   Search,
+  Shirt,
   StickyNote,
   Trash2,
   Upload,
@@ -51,6 +52,7 @@ import {
 } from '@/components/ui';
 import type { Column } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import SizeChangePanel from '../components/organisms/SizeChangePanel';
 
 export const BOOKED_STATUSES = CUSTOMER_STATUS_ORDER.slice(
   CUSTOMER_STATUS_ORDER.indexOf('deposited'),
@@ -108,6 +110,7 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copiedInfo, setCopiedInfo] = useState(false);
+  const [copiedSizeLink, setCopiedSizeLink] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StudentResponse | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -223,6 +226,18 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
     navigator.clipboard.writeText(publicUrl).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  const sizeChangeUrl = selectedCustomer
+    ? `${window.location.origin}/doi-size/${selectedCustomer._id}`
+    : '';
+
+  const handleCopySizeLink = () => {
+    if (!sizeChangeUrl) return;
+    navigator.clipboard.writeText(sizeChangeUrl).then(() => {
+      setCopiedSizeLink(true);
+      setTimeout(() => setCopiedSizeLink(false), 2000);
     });
   };
 
@@ -655,6 +670,20 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
             )}
             {copiedInfo ? 'Đã copy thông tin gửi đồ!' : 'Copy thông tin gửi đồ'}
           </Button>
+          <Button
+            variant="ghost"
+            className="max-md:bg-muted max-md:font-semibold"
+            onClick={handleCopySizeLink}
+            disabled={disabledAll || students.length === 0}
+            title={sizeChangeUrl}
+          >
+            {copiedSizeLink ? (
+              <ClipboardCheck className="text-emerald-500" />
+            ) : (
+              <Shirt className="text-muted-foreground" />
+            )}
+            {copiedSizeLink ? 'Đã copy link đổi size!' : 'Copy link đổi size'}
+          </Button>
         </div>
       </div>
 
@@ -761,6 +790,16 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
               </div>
             )}
           </div>
+
+          {!noSchedule && students.length > 0 && (
+            <SizeChangePanel
+              customerId={selectedCustomer._id}
+              classLine={[selectedCustomer.className, getSchoolName(selectedCustomer)]
+                .filter(Boolean)
+                .join(' · ')}
+              refreshKey={students}
+            />
+          )}
 
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 max-md:flex-col max-md:items-stretch max-md:gap-2.5 max-md:pt-1.5">
             <h3 className="font-display text-lg font-bold text-foreground max-md:text-base max-md:font-semibold">

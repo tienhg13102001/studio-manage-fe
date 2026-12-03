@@ -8,6 +8,7 @@ import LoginPage from './pages/LoginPage';
 import { navItems, adminItems, type NavItem } from './config/navItems';
 import type { UserRole } from './types';
 import StudentFormPage from './pages/StudentFormPage';
+import SizeChangeFormPage from './pages/SizeChangeFormPage';
 import FeedbackFormPage from './pages/FeedbackFormPage';
 import PortfolioPage from './pages/PortfolioPage';
 import WorldPage from './pages/WorldPage';
@@ -77,6 +78,7 @@ function App() {
               <Route path="/portfolio" element={<PortfolioPage />} />
               <Route path="/world" element={<WorldPage />} />
               <Route path="/form/:customer" element={<StudentFormPage />} />
+              <Route path="/doi-size/:customer" element={<SizeChangeFormPage />} />
               <Route path="/feedback" element={<FeedbackFormPage />} />
               <Route path="/feedback/:customer" element={<FeedbackFormPage />} />
               <Route
