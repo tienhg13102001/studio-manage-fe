@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { toast } from 'react-toastify';
-import { ArrowRight, ClipboardCheck, Copy, Lock, RefreshCw, Shirt } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronDown,
+  ClipboardCheck,
+  Copy,
+  Link2,
+  Lock,
+  RefreshCw,
+  Shirt,
+} from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -25,6 +34,9 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
   const [error, setError] = useState(false);
   const [savingLock, setSavingLock] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const listId = useId();
 
   const load = useCallback(() => {
     setError(false);
@@ -63,6 +75,15 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
     }
   };
 
+  const linkUrl = `${window.location.origin}/doi-size/${customerId}`;
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(linkUrl).then(() => {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    });
+  };
+
   const handleCopy = () => {
     const lines = requests.map(
       (r) => `${r.student.name} - ${r.costume.name} - ${r.currentSize} - ${r.newSize}`,
@@ -74,28 +95,45 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
     });
   };
 
+  const hasRequests = !loading && !error && requests.length > 0;
+
   return (
-    <section className="mb-6 rounded-lg border bg-card max-md:mb-3.5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b p-3.5 md:px-5">
-        <div className="flex items-center gap-2">
-          <Shirt className="h-4 w-4 text-muted-foreground" />
-          <h3 className="font-display text-lg font-bold text-foreground max-md:text-base">
-            Yêu cầu đổi size
-          </h3>
-          {!loading && !error && (
-            <Badge variant={requests.length > 0 ? 'warning' : 'neutral'} className="tabular">
-              {requests.length}
-            </Badge>
+    <section className="mb-4 rounded-lg border bg-card max-md:mb-3.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-2 md:px-5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Shirt className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <h3 className="font-display text-base font-bold text-foreground">Yêu cầu đổi size</h3>
+          {loading ? (
+            <Skeleton className="h-5 w-7" />
+          ) : error ? (
+            <span className="inline-flex items-center gap-2 text-sm text-destructive">
+              Không tải được
+              <Button variant="link" size="sm" className="h-auto px-0" onClick={() => load()}>
+                <RefreshCw />
+                Thử lại
+              </Button>
+            </span>
+          ) : (
+            <>
+              <Badge variant={requests.length > 0 ? 'warning' : 'neutral'} className="tabular">
+                {requests.length}
+              </Badge>
+              {requests.length === 0 && (
+                <span className="truncate text-sm text-muted-foreground max-md:hidden">
+                  Chưa có học sinh nào gửi — gửi link cho lớp sau khi thử đồ
+                </span>
+              )}
+            </>
           )}
         </div>
-        <div className="flex items-center gap-2 sm:ml-auto max-md:w-full max-md:flex-col max-md:items-stretch">
+        <div className="flex items-center gap-1.5 sm:ml-auto max-md:w-full max-md:flex-col max-md:items-stretch">
           <button
             type="button"
             role="switch"
             aria-checked={!locked}
             disabled={savingLock || loading || error}
             onClick={toggleLock}
-            className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted disabled:opacity-50 max-md:justify-between max-md:bg-muted"
+            className="inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted disabled:opacity-50 max-md:h-9 max-md:justify-between max-md:bg-muted"
           >
             <span className="inline-flex items-center gap-1.5">
               {locked && <Lock className="h-3.5 w-3.5" />}
@@ -115,41 +153,57 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
               />
             </span>
           </button>
-          <Button variant="outline" size="sm" onClick={handleCopy} disabled={requests.length === 0}>
-            {copied ? <ClipboardCheck className="text-emerald-500" /> : <Copy />}
-            {copied ? 'Đã copy!' : 'Copy danh sách đổi size'}
-          </Button>
+          <div className="flex gap-1.5 max-md:grid max-md:grid-cols-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleCopyLink}
+              title={linkUrl}
+              className="max-md:h-9"
+            >
+              {copiedLink ? <ClipboardCheck className="text-emerald-500" /> : <Link2 />}
+              {copiedLink ? 'Đã copy link!' : 'Copy link đổi size'}
+            </Button>
+            {hasRequests && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-expanded={expanded}
+                aria-controls={listId}
+                onClick={() => setExpanded((v) => !v)}
+                className="max-md:h-9"
+              >
+                <ChevronDown
+                  className={cn('transition-transform duration-200', expanded && 'rotate-180')}
+                />
+                {expanded ? 'Ẩn danh sách' : 'Xem danh sách'}
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCopy}
+              disabled={!hasRequests}
+              className="max-md:h-9 max-md:last:odd:col-span-2"
+            >
+              {copied ? <ClipboardCheck className="text-emerald-500" /> : <Copy />}
+              {copied ? 'Đã copy!' : 'Copy danh sách đổi size'}
+            </Button>
+          </div>
         </div>
       </div>
 
-      {loading ? (
-        <div className="space-y-2 p-3.5 md:px-5">
-          <Skeleton className="h-5 w-2/3" />
-          <Skeleton className="h-5 w-1/2" />
-        </div>
-      ) : error ? (
-        <div className="flex items-center justify-between gap-3 p-3.5 text-sm md:px-5">
-          <span className="text-destructive">Không tải được yêu cầu đổi size.</span>
-          <Button variant="outline" size="sm" onClick={() => load()}>
-            <RefreshCw />
-            Thử lại
-          </Button>
-        </div>
-      ) : requests.length === 0 ? (
-        <p className="p-3.5 text-sm text-muted-foreground md:px-5">
-          Chưa có học sinh nào gửi yêu cầu. Gửi lớp “Copy link đổi size” sau khi các em thử đồ.
-        </p>
-      ) : (
-        <ul className="divide-y">
+      {hasRequests && expanded && (
+        <ul id={listId} className="max-h-72 divide-y overflow-y-auto border-t">
           {requests.map((r) => (
             <li
               key={r._id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3.5 py-2.5 text-sm md:px-5"
+              className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3.5 py-2 text-sm md:px-5"
             >
               <span className="min-w-0 font-semibold text-foreground md:w-56 md:truncate">
                 {r.student.name}
               </span>
-              <span className="min-w-0 flex-1 text-muted-foreground max-md:basis-full max-md:order-last">
+              <span className="min-w-0 flex-1 text-muted-foreground max-md:order-last max-md:basis-full">
                 {r.costume.name}
               </span>
               <span className="inline-flex items-center gap-1.5 font-semibold tabular max-md:ml-auto">

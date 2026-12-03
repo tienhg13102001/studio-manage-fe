@@ -17,7 +17,6 @@ import {
   Ruler,
   School,
   Search,
-  Shirt,
   StickyNote,
   Trash2,
   Upload,
@@ -52,6 +51,7 @@ import {
 } from '@/components/ui';
 import type { Column } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 import SizeChangePanel from '../components/organisms/SizeChangePanel';
 
 export const BOOKED_STATUSES = CUSTOMER_STATUS_ORDER.slice(
@@ -110,7 +110,6 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copiedInfo, setCopiedInfo] = useState(false);
-  const [copiedSizeLink, setCopiedSizeLink] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StudentResponse | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -216,6 +215,12 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
     if (showDupOnly && duplicateNorms.size === 0) setShowDupOnly(false);
   }, [duplicateNorms, showDupOnly]);
 
+  const duplicateCount = students.filter((s) => duplicateNorms.has(normalizeName(s.name))).length;
+  const fillPercent =
+    selectedCustomer && selectedCustomer.total > 0
+      ? Math.min(100, (students.length / selectedCustomer.total) * 100)
+      : 0;
+
   const publicUrl = selectedCustomer
     ? `${window.location.origin}/form/${selectedCustomer._id}`
     : '';
@@ -226,18 +231,6 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
     navigator.clipboard.writeText(publicUrl).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    });
-  };
-
-  const sizeChangeUrl = selectedCustomer
-    ? `${window.location.origin}/doi-size/${selectedCustomer._id}`
-    : '';
-
-  const handleCopySizeLink = () => {
-    if (!sizeChangeUrl) return;
-    navigator.clipboard.writeText(sizeChangeUrl).then(() => {
-      setCopiedSizeLink(true);
-      setTimeout(() => setCopiedSizeLink(false), 2000);
     });
   };
 
@@ -632,7 +625,8 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="h-4 w-4" />
-              Ngày chụp {formatDate(schedules.shootDate)}
+              <span className="md:max-2xl:sr-only">Ngày chụp</span>
+              {formatDate(schedules.shootDate)}
             </span>
             {schedules.package && (
               <span className="inline-flex items-center gap-1.5">
@@ -645,7 +639,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
         <div className="flex flex-wrap items-center gap-1 sm:ml-auto max-md:w-full max-md:flex-col max-md:items-stretch max-md:gap-1.5 max-md:border-t max-md:pt-2.5">
           <Button
             variant="ghost"
-            className="max-md:bg-muted max-md:font-semibold"
+            className="max-md:bg-muted max-md:font-semibold md:px-2.5"
             onClick={handleCopy}
             disabled={disabledAll}
             title={publicUrl}
@@ -655,34 +649,35 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
             ) : (
               <Link2 className="text-muted-foreground" />
             )}
-            {copied ? 'Đã copy link nhập liệu!' : 'Copy link nhập liệu'}
+            {copied ? (
+              'Đã copy link nhập liệu!'
+            ) : (
+              <>
+                <span className="md:max-2xl:hidden">Copy link nhập liệu</span>
+                <span className="hidden md:max-2xl:inline">Link nhập liệu</span>
+              </>
+            )}
           </Button>
           <Button
             variant="ghost"
-            className="max-md:bg-muted max-md:font-semibold"
+            className="max-md:bg-muted max-md:font-semibold md:px-2.5"
             onClick={handleCopyInfo}
             disabled={disabledAll || students.length === 0}
+            title="Copy thông tin gửi đồ"
           >
             {copiedInfo ? (
               <ClipboardCheck className="text-emerald-500" />
             ) : (
               <Box className="text-muted-foreground" />
             )}
-            {copiedInfo ? 'Đã copy thông tin gửi đồ!' : 'Copy thông tin gửi đồ'}
-          </Button>
-          <Button
-            variant="ghost"
-            className="max-md:bg-muted max-md:font-semibold"
-            onClick={handleCopySizeLink}
-            disabled={disabledAll || students.length === 0}
-            title={sizeChangeUrl}
-          >
-            {copiedSizeLink ? (
-              <ClipboardCheck className="text-emerald-500" />
+            {copiedInfo ? (
+              'Đã copy thông tin gửi đồ!'
             ) : (
-              <Shirt className="text-muted-foreground" />
+              <>
+                <span className="md:max-2xl:hidden">Copy thông tin gửi đồ</span>
+                <span className="hidden md:max-2xl:inline">Thông tin gửi đồ</span>
+              </>
             )}
-            {copiedSizeLink ? 'Đã copy link đổi size!' : 'Copy link đổi size'}
           </Button>
         </div>
       </div>
@@ -714,83 +709,6 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
       {/* Student list */}
       {selectedCustomer && (
         <>
-          <div className="mb-6 grid grid-cols-2 gap-2.5 max-md:mb-3.5 md:grid-cols-3 md:gap-4">
-            <div className="self-start rounded-lg border bg-card p-3.5 md:self-auto md:p-5">
-              <p className="text-xs text-muted-foreground">Đã đăng ký</p>
-              <p className="mt-1 text-xl font-bold text-foreground tabular md:text-2xl">
-                {selectedCustomer.total} học sinh
-              </p>
-            </div>
-            <div className="rounded-lg border bg-card p-3.5 md:p-5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Đã điền thông tin</span>
-                {selectedCustomer.total > 0 && (
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular">
-                    {Math.min(100, Math.round((students.length / selectedCustomer.total) * 100))}%
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 text-xl font-bold text-foreground tabular md:text-2xl">
-                {students.length} / {selectedCustomer.total}
-              </p>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all"
-                  style={{
-                    width: `${selectedCustomer.total > 0 ? Math.min(100, (students.length / selectedCustomer.total) * 100) : 0}%`,
-                  }}
-                />
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                <span className="text-blue-600 dark:text-blue-400">Nam {totalMale}</span>
-                {' · '}
-                <span className="text-pink-600 dark:text-pink-400">Nữ {totalFemale}</span>
-              </p>
-            </div>
-            {duplicateNorms.size > 0 && (
-              <div className="col-span-2 rounded-lg bg-amber-50 p-3.5 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 max-md:bg-primary/15 max-md:text-primary-700 max-md:dark:bg-primary/15 max-md:dark:text-primary md:col-span-1 md:p-5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-semibold">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    Trùng tên
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={showDupOnly}
-                    aria-label={showDupOnly ? 'Hiện tất cả' : 'Chỉ hiện trùng'}
-                    onClick={() => setShowDupOnly((v) => !v)}
-                    className="inline-flex items-center gap-2"
-                  >
-                    <span>{showDupOnly ? 'Hiện tất cả' : 'Chỉ hiện trùng'}</span>
-                    <span
-                      className={cn(
-                        'relative inline-flex h-4 w-7 rounded-full transition-colors',
-                        showDupOnly ? 'bg-amber-500' : 'bg-amber-900/20 dark:bg-amber-200/20',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all',
-                          showDupOnly ? 'left-3.5' : 'left-0.5',
-                        )}
-                      />
-                    </span>
-                  </button>
-                </div>
-                <p className="mt-1 text-xl font-bold tabular md:text-2xl">
-                  {[...duplicateNorms].reduce(
-                    (acc, norm) =>
-                      acc + students.filter((s) => normalizeName(s.name) === norm).length,
-                    0,
-                  )}{' '}
-                  học sinh
-                </p>
-                <p className="mt-1 text-xs opacity-80">Kiểm tra lại trước khi gửi đồ</p>
-              </div>
-            )}
-          </div>
-
           {!noSchedule && students.length > 0 && (
             <SizeChangePanel
               customerId={selectedCustomer._id}
@@ -802,9 +720,59 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
           )}
 
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 max-md:flex-col max-md:items-stretch max-md:gap-2.5 max-md:pt-1.5">
-            <h3 className="font-display text-lg font-bold text-foreground max-md:text-base max-md:font-semibold">
-              Danh sách học sinh
-            </h3>
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
+              <h3 className="font-display text-lg font-bold text-foreground max-md:text-base max-md:font-semibold">
+                Danh sách học sinh
+              </h3>
+              {loadingStudents ? (
+                <Skeleton className="h-4 w-56" />
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+                  <span className="inline-flex items-center gap-2">
+                    <span className="tabular">
+                      <span className="font-semibold text-foreground">{students.length}</span>/
+                      {selectedCustomer.total} đã điền
+                    </span>
+                    <span
+                      className="h-1 w-16 overflow-hidden rounded-full bg-muted"
+                      role="progressbar"
+                      aria-label="Tiến độ điền thông tin"
+                      aria-valuemin={0}
+                      aria-valuemax={selectedCustomer.total}
+                      aria-valuenow={students.length}
+                    >
+                      <span
+                        className="block h-full rounded-full bg-emerald-500 transition-all"
+                        style={{ width: `${fillPercent}%` }}
+                      />
+                    </span>
+                  </span>
+                  <span className="tabular">
+                    <span className="text-blue-600 dark:text-blue-400">Nam {totalMale}</span>
+                    {' · '}
+                    <span className="text-pink-600 dark:text-pink-400">Nữ {totalFemale}</span>
+                  </span>
+                  {duplicateNorms.size > 0 && (
+                    <button
+                      type="button"
+                      aria-pressed={showDupOnly}
+                      title="Kiểm tra lại trước khi gửi đồ"
+                      onClick={() => setShowDupOnly((v) => !v)}
+                      className={cn(
+                        'inline-flex h-7 items-center gap-1.5 rounded-md border border-transparent bg-amber-500/[0.14] px-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-500/25 dark:text-amber-300',
+                        showDupOnly && 'border-amber-600/60 dark:border-amber-400/60',
+                      )}
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      <span className="tabular">{duplicateCount} trùng tên</span>
+                      <span className="font-medium opacity-80">
+                        · {showDupOnly ? 'Hiện tất cả' : 'Chỉ hiện trùng'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="flex items-center gap-2.5">
               <div className="relative min-w-0 flex-1 md:hidden">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -862,6 +830,14 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                             trùng tên
                           </Badge>
                         )}
+                        {s.notes && (
+                          <p
+                            className="mt-0.5 w-0 min-w-full truncate font-normal text-muted-foreground 2xl:hidden"
+                            title={s.notes}
+                          >
+                            {s.notes}
+                          </p>
+                        )}
                       </>
                     );
                   },
@@ -899,7 +875,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                           <Badge
                             key={c._id}
                             variant="neutral"
-                            className="max-w-full whitespace-normal break-words px-2 py-0 font-medium"
+                            className="whitespace-nowrap px-2 py-0 font-medium"
                           >
                             {c.name}
                           </Badge>
@@ -912,6 +888,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                 {
                   key: 'notes',
                   header: 'Ghi chú',
+                  className: 'max-2xl:hidden',
                   render: (s) => <span className="text-muted-foreground">{s.notes || '—'}</span>,
                 },
                 {
@@ -947,6 +924,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                   <div className="hidden md:flex md:min-h-0 md:flex-1 md:flex-col">
                     <DataTable<StudentResponse>
                       fill
+                      dense
                       className="flex-1"
                       data={displayedStudents}
                       keyExtractor={(s) => s._id}
