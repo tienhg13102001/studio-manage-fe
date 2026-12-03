@@ -102,6 +102,14 @@ const StudentFormPage = () => {
       .catch(() => setLoadError(true));
   }, [customer]);
 
+  useEffect(() => {
+    if (!schedule) return;
+    const classLabel = [schedule.customer.className, getSchoolName(schedule.customer)]
+      .filter(Boolean)
+      .join(' · ');
+    document.title = `Nhập thông tin học sinh — ${classLabel} | Yume Studio`;
+  }, [schedule]);
+
   const onSubmit = async (data: FormValues) => {
     setSubmitStatus('loading');
     const rawCostumes: unknown = data.costumes;
