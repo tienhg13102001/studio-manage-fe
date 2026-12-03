@@ -42,13 +42,18 @@ import {
 import type { ReactNode } from 'react';
 import { toast } from 'react-toastify';
 import { customerService } from '../services/customerService';
+import { costumeService } from '../services/costumeService';
+import { externalPhotographerService } from '../services/externalPhotographerService';
 import { scheduleService } from '../services/scheduleService';
 import { transactionService } from '../services/transactionService';
 import { classLabel, formatCurrency, formatDate, formatDateTime } from '../utils/format';
+import { canEditCrew } from '../utils/permissions';
 import type {
+  CostumeResponse,
   Customer,
   CustomerActivity,
   CustomerStatus,
+  ExternalPhotographer,
   ScheduleResponse,
   TransactionResponse,
 } from '../types';
@@ -93,6 +98,7 @@ import {
 import type { Column } from '@/components/ui';
 import { ContractDialog, CustomerStatusDialog } from '../components/organisms';
 import CustomerFormDialog from '../components/organisms/CustomerFormDialog';
+import ScheduleFormDialog from '../components/organisms/schedules/ScheduleFormDialog';
 import { useAuth } from '../context/AuthContext';
 import { useAppDispatch, useAppSelector } from '../store';
 import { fetchPackages } from '../store/slices/packagesSlice';
@@ -554,7 +560,9 @@ const CustomerDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const dispatch = useAppDispatch();
   const { user } = useAuth();
-  const seasons = useAppSelector((st) => st.seasons.list);
+  const { list: seasons, selectedSeasonId } = useAppSelector((st) => st.seasons);
+  const { photographers, sales: salesUsers } = useAppSelector((st) => st.users);
+  const crewEditor = canEditCrew(user);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [schedules, setSchedules] = useState<ScheduleResponse[]>([]);
   const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
@@ -567,6 +575,10 @@ const CustomerDetailPage = () => {
   const packages = useAppSelector((st) => st.packages.list);
   const [noteOpen, setNoteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleSession, setScheduleSession] = useState(0);
+  const [allCostumes, setAllCostumes] = useState<CostumeResponse[]>([]);
+  const [externalPhotographers, setExternalPhotographers] = useState<ExternalPhotographer[]>([]);
   const [noteText, setNoteText] = useState('');
   const [noteSaving, setNoteSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -582,6 +594,11 @@ const CustomerDetailPage = () => {
   const currentIdRef = useRef(id);
   // Delayed refetch after a deposit change (the contract doc is re-filled in the background)
   const refetchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const openCreateSchedule = () => {
+    setScheduleSession((n) => n + 1);
+    setScheduleOpen(true);
+  };
 
   const loadActivities = useCallback(() => {
     if (!id) return;
@@ -631,6 +648,7 @@ const CustomerDetailPage = () => {
     setRegenerateConfirm(false);
     setNoteOpen(false);
     setEditOpen(false);
+    setScheduleOpen(false);
     load();
   }, [id, load]);
 
@@ -641,6 +659,29 @@ const CustomerDetailPage = () => {
     dispatch(fetchPhotographers());
     dispatch(fetchSales());
   }, [dispatch]);
+
+  useEffect(() => {
+    if (!scheduleOpen) return;
+    let cancelled = false;
+    costumeService
+      .getAll()
+      .then((list) => {
+        if (!cancelled) setAllCostumes(list);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('Không tải được danh sách trang phục.');
+      });
+    (crewEditor ? externalPhotographerService.getAll() : externalPhotographerService.getChoices())
+      .then((list) => {
+        if (!cancelled) setExternalPhotographers(list);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('Không tải được danh sách thợ ngoài.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scheduleOpen, crewEditor]);
 
   if (!customer) {
     if (!loadError) return <PageLoader />;
@@ -743,15 +784,12 @@ const CustomerDetailPage = () => {
     .reduce((s, t) => s + t.amount, 0);
   const profit = totalIncome - totalExpense;
   const seasonName = seasons.find((se) => se._id === customer.season)?.name;
-  /** Prefill for SchedulesPage's create modal (label matches its class Combobox options). */
-  const createScheduleState = {
-    openCreate: true,
-    customer: {
-      _id: customer._id,
-      label: classLabel(customer),
-      season: customer.season ?? null,
-      expectedShootDate: customer.expectedShootDate ?? null,
-    },
+  /** Prefill for ScheduleFormDialog opened in-place for this class. */
+  const schedulePrefill = {
+    _id: customer._id,
+    label: classLabel(customer),
+    season: customer.season ?? null,
+    expectedShootDate: customer.expectedShootDate ?? null,
   };
 
   const nextShoot =
@@ -762,13 +800,12 @@ const CustomerDetailPage = () => {
           b.shootDate.slice(0, 10) + (b.startTime ?? ''),
         ),
       )[0] ?? null;
+  const canViewStudents = BOOKED_STATUSES.split(',').includes(status) || !!mainSchedule;
   const TABS: { id: DetailTab; label: string; count?: number }[] = [
     { id: 'overview', label: 'Tổng quan' },
     { id: 'schedules', label: 'Lịch chụp', count: schedules.length },
     { id: 'finance', label: 'Thu chi', count: transactions.length },
-    ...(BOOKED_STATUSES.split(',').includes(status)
-      ? [{ id: 'students' as const, label: 'Học sinh' }]
-      : []),
+    ...(canViewStudents ? [{ id: 'students' as const, label: 'Học sinh' }] : []),
   ];
 
   return (
@@ -803,11 +840,11 @@ const CustomerDetailPage = () => {
           <Button variant="outline" onClick={() => setEditOpen(true)}>
             <Pencil /> Sửa thông tin
           </Button>
-          <Button asChild>
-            <Link to="/schedules" state={createScheduleState}>
+          {!mainSchedule && (
+            <Button onClick={openCreateSchedule}>
               <CalendarPlus /> Thêm lịch
-            </Link>
-          </Button>
+            </Button>
+          )}
         </div>
       </header>
 
@@ -929,10 +966,8 @@ const CustomerDetailPage = () => {
                     <p className="min-w-0 flex-1 text-sm text-amber-900 dark:text-amber-200">
                       Lớp chưa có lịch chụp — tạo lịch chụp cho lớp này.
                     </p>
-                    <Button variant="outline" asChild>
-                      <Link to="/schedules" state={createScheduleState}>
-                        <CalendarPlus /> Tạo lịch chụp
-                      </Link>
+                    <Button variant="outline" onClick={openCreateSchedule}>
+                      <CalendarPlus /> Tạo lịch chụp
                     </Button>
                   </div>
                 )}
@@ -1484,7 +1519,7 @@ const CustomerDetailPage = () => {
         </div>
       )}
 
-      {tab === 'students' && BOOKED_STATUSES.split(',').includes(status) && (
+      {tab === 'students' && canViewStudents && (
         <div role="tabpanel" id="panel-students" aria-labelledby="tab-students">
           <CustomerSizePage customer={customer} />
         </div>
@@ -1511,6 +1546,26 @@ const CustomerDetailPage = () => {
         isAdmin={isAdmin}
         onOpenChange={setEditOpen}
         onSaved={load}
+      />
+
+      <ScheduleFormDialog
+        open={scheduleOpen}
+        onOpenChange={setScheduleOpen}
+        editing={null}
+        prefill={schedulePrefill}
+        sessionKey={scheduleSession}
+        customers={[customer]}
+        packages={packages}
+        photographers={photographers}
+        externalPhotographers={externalPhotographers}
+        salesUsers={salesUsers}
+        seasons={seasons}
+        selectedSeasonId={selectedSeasonId}
+        costumes={allCostumes}
+        onSaved={() => load()}
+        onToggleCancel={() => {}}
+        canEditCrew={crewEditor}
+        lockCustomer
       />
 
       <ContractDialog

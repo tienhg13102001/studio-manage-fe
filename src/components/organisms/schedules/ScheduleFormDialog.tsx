@@ -375,6 +375,8 @@ interface ScheduleFormDialogProps {
   onToggleCancel: () => void;
   /** Only crew editors (see utils/permissions) may set the lead / support photographers. */
   canEditCrew: boolean;
+  /** Lock the class selector (e.g. when opened from CustomerDetailPage). */
+  lockCustomer?: boolean;
 }
 
 /** Add / edit schedule form: shoot info, crew, costumes, extra services, notes. */
@@ -395,6 +397,7 @@ const ScheduleFormDialog = ({
   onSaved,
   onToggleCancel,
   canEditCrew,
+  lockCustomer = false,
 }: ScheduleFormDialogProps) => {
   const dispatch = useAppDispatch();
   const videographers = useAppSelector((s) => s.users.videographers);
@@ -459,6 +462,29 @@ const ScheduleFormDialog = ({
     () => allCostumes.filter((c) => c.type && packageTypeIds.has(c.type._id)),
     [allCostumes, packageTypeIds],
   );
+  const selectableCustomers = useMemo(() => {
+    const editingCustomerId = editing?.customer?._id;
+    const options = customers
+      .filter((c) => !c.hasActiveSchedule || c._id === editingCustomerId)
+      .map((c) => ({
+        value: c._id,
+        label: classLabel(c),
+      }));
+    if (editing?.customer && !options.some((o) => o.value === editing.customer._id)) {
+      options.unshift({
+        value: editing.customer._id,
+        label: classLabel(editing.customer),
+      });
+    } else if (
+      !editing &&
+      prefillCustomer &&
+      !options.some((o) => o.value === prefillCustomer.value) &&
+      !customers.find((c) => c._id === prefillCustomer.value)?.hasActiveSchedule
+    ) {
+      options.unshift(prefillCustomer);
+    }
+    return options;
+  }, [customers, editing, prefillCustomer]);
 
   useEffect(() => {
     if (open) dispatch(fetchVideographers());
@@ -607,16 +633,7 @@ const ScheduleFormDialog = ({
                     render={({ field, fieldState }) => (
                       <>
                         <Combobox
-                          options={[
-                            ...(prefillCustomer &&
-                            !customers.some((c) => c._id === prefillCustomer.value)
-                              ? [prefillCustomer]
-                              : []),
-                            ...customers.map((c) => ({
-                              value: c._id,
-                              label: classLabel(c),
-                            })),
-                          ]}
+                          options={selectableCustomers}
                           value={field.value ?? ''}
                           onChange={(v) => {
                             field.onChange(v);
@@ -629,6 +646,10 @@ const ScheduleFormDialog = ({
                             }
                           }}
                           placeholder="-- Chọn lớp --"
+                          emptyText={
+                            !editing ? 'Không còn lớp chưa có lịch chụp.' : 'Không có kết quả.'
+                          }
+                          disabled={lockCustomer}
                           className={formFieldCls}
                         />
                         {fieldState.error && (

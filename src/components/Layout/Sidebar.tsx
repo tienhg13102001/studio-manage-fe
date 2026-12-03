@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LogOut, Monitor, Moon, Sun } from 'lucide-react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { matchPath, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, type ThemeMode } from '../../context/ThemeContext';
 import { ROLE_LABELS } from '../../types';
@@ -24,6 +24,34 @@ const themeOptions: Array<{ mode: ThemeMode; label: string; Icon: typeof Sun }> 
   { mode: 'system', label: 'Hệ thống', Icon: Monitor },
 ];
 
+const isPathInGroup = (groupPath: string, pathname: string): boolean =>
+  pathname === groupPath || pathname.startsWith(`${groupPath}/`);
+
+/**
+ * Resolve which visible child `to` should be highlighted for a parent nav group.
+ * Ranks static child routes above dynamic `:param` routes (mirroring React Router
+ * and `usePageTitle`) so `/customers/size` never matches `/customers/:id`.
+ */
+const getActiveChildTo = (item: NavItem, pathname: string): string | null => {
+  if (!item.children) return null;
+
+  const matches = item.children.filter((child) =>
+    Boolean(matchPath({ path: item.to + child.to, end: true }, pathname)),
+  );
+  if (matches.length === 0) return null;
+
+  matches.sort((a, b) => {
+    const aDynamic = a.to.includes(':') ? 1 : 0;
+    const bDynamic = b.to.includes(':') ? 1 : 0;
+    if (aDynamic !== bDynamic) return aDynamic - bDynamic;
+    return b.to.length - a.to.length;
+  });
+
+  const matched = matches[0];
+  if (matched.hidden) return matched.activeNavTo ?? null;
+  return matched.to;
+};
+
 const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
   const { user, logout } = useAuth();
   const { themeMode, resolvedTheme, setThemeMode } = useTheme();
@@ -35,13 +63,28 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
   const getInitialOpen = () => {
     const open: Record<string, boolean> = {};
     [...navItems, ...adminItems].forEach((item) => {
-      if (item.children?.some((child) => location.pathname.startsWith(item.to + child.to)))
+      if (item.children && isPathInGroup(item.to, location.pathname)) {
         open[item.to] = true;
+      }
     });
     return open;
   };
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(getInitialOpen);
+
+  useEffect(() => {
+    setOpenGroups((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      [...navItems, ...adminItems].forEach((item) => {
+        if (item.children && isPathInGroup(item.to, location.pathname) && !next[item.to]) {
+          next[item.to] = true;
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [location.pathname]);
 
   useEffect(() => {
     const onClickOutside = (e: MouseEvent) => {
@@ -74,7 +117,8 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
       const visibleChildren = item.children.filter((c) => !c.hidden && isAllowed(c));
       if (visibleChildren.length === 0) return null;
       const groupOpen = openGroups[item.to];
-      const groupActive = location.pathname.startsWith(item.to);
+      const groupActive = isPathInGroup(item.to, location.pathname);
+      const activeChildTo = getActiveChildTo(item, location.pathname);
       const ParentIcon = item.icon;
 
       return (
@@ -101,6 +145,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
               {visibleChildren.map((child) => {
                 const fullPath = item.to + child.to;
                 const ChildIcon = child.icon;
+                const isChildActive = activeChildTo === child.to;
                 return (
                   <NavLink
                     key={fullPath}
@@ -111,7 +156,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                       cn(
                         'flex items-center gap-2.5 py-[7px] pl-[34px] pr-2.5 rounded-md text-[14px] font-medium transition-colors',
                         FOCUS_CLS,
-                        isActive ? ACTIVE_CLS : IDLE_CLS,
+                        isActive || isChildActive ? ACTIVE_CLS : IDLE_CLS,
                       )
                     }
                   >

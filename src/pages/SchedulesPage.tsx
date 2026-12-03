@@ -177,9 +177,19 @@ const SchedulesPage = () => {
     return request;
   };
 
+  const loadCustomers = () =>
+    dispatch(
+      fetchCustomers(
+        selectedSeasonId
+          ? { limit: 200, season: selectedSeasonId, includeHasSchedule: 'true' }
+          : { limit: 200, includeHasSchedule: 'true' },
+      ),
+    );
+
   const reload = () => {
     setSoftReload(true);
     fetchList();
+    loadCustomers();
   };
 
   const onExternalCreated = (person: ExternalPhotographer) => {
@@ -206,13 +216,12 @@ const SchedulesPage = () => {
   }, [loading]);
 
   useEffect(() => {
-    dispatch(
-      fetchCustomers(selectedSeasonId ? { limit: 200, season: selectedSeasonId } : { limit: 200 }),
-    );
+    loadCustomers();
     dispatch(fetchPackages());
     dispatch(fetchPhotographers());
     dispatch(fetchSales());
     costumeService.getAll().then(setAllCostumes);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, selectedSeasonId]);
 
   useEffect(() => {

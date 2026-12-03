@@ -168,8 +168,14 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
 
   useEffect(() => {
     if (embedded) return;
-    // Chỉ lớp đã chốt (từ "Đã cọc" trở đi) mới cần nhập thông tin học sinh
-    const params: Record<string, string | number> = { limit: 200, status: BOOKED_STATUSES };
+    // Lấy các lớp từ "Đã cọc" trở đi và các lớp đã có lịch chụp (chưa huỷ)
+    const params: Record<string, string | number> = {
+      limit: 200,
+      status: BOOKED_STATUSES,
+      includeScheduled: 'true',
+      includeScheduleDate: 'true',
+      sort: 'nearestShoot',
+    };
     if (selectedSeasonId) params.season = selectedSeasonId;
     customerService.getAll(params).then((r) => setCustomers(r.data));
     setSelectedCustomer(null);
@@ -606,13 +612,14 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
         {!embedded && (
           <>
             <Label className="sr-only">Chọn lớp</Label>
-            <div className="relative w-full min-w-[220px] md:w-[320px]">
+            <div className="relative w-full min-w-[220px] md:w-[400px]">
               <School className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Combobox
                 className="pl-9 max-md:h-[42px] max-md:bg-muted max-md:font-semibold"
                 options={customers.map((c) => ({
                   value: c._id,
                   label: `${c.className}${getSchoolName(c) ? ` · ${getSchoolName(c)}` : ''}`,
+                  meta: c.shootDate ? formatDate(c.shootDate) : 'Chưa có lịch',
                 }))}
                 value={selectedCustomer?._id ?? ''}
                 onChange={(v) => setSelectedCustomer(customers.find((c) => c._id === v) ?? null)}

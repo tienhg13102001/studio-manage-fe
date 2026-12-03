@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 export interface ComboboxOption {
   value: string;
   label: string;
+  meta?: string;
 }
 
 interface ComboboxProps {
@@ -53,10 +54,18 @@ export const Combobox = ({
           className={cn('w-full justify-between font-normal', className)}
         >
           <span
-            className={cn('truncate', !selected && 'text-muted-foreground')}
+            className={cn(
+              'min-w-0 flex-1 truncate text-left',
+              !selected && 'text-muted-foreground',
+            )}
           >
             {selected?.label ?? placeholder}
           </span>
+          {selected?.meta && (
+            <span className="ml-2 shrink-0 text-xs font-normal tabular text-muted-foreground">
+              {selected.meta}
+            </span>
+          )}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -73,7 +82,7 @@ export const Combobox = ({
               {options.map((opt) => (
                 <CommandItem
                   key={opt.value}
-                  value={opt.label}
+                  value={opt.meta ? `${opt.label} ${opt.meta}` : opt.label}
                   onSelect={() => {
                     onChange?.(opt.value);
                     setOpen(false);
@@ -81,11 +90,16 @@ export const Combobox = ({
                 >
                   <Check
                     className={cn(
-                      'mr-2 h-4 w-4',
+                      'h-4 w-4 shrink-0',
                       value === opt.value ? 'opacity-100' : 'opacity-0',
                     )}
                   />
-                  {opt.label}
+                  <span className="min-w-0 flex-1 truncate">{opt.label}</span>
+                  {opt.meta && (
+                    <span className="ml-auto shrink-0 text-xs tabular text-muted-foreground">
+                      {opt.meta}
+                    </span>
+                  )}
                 </CommandItem>
               ))}
             </CommandGroup>
