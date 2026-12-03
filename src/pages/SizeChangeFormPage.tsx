@@ -11,14 +11,18 @@ import { getSchoolName } from '../types';
 import { Button, Combobox, Input, Label, PageLoader } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
-type Draft = Record<string, { checked: boolean; currentSize: string; newSize: string }>;
+type Draft = Record<
+  string,
+  { checked: boolean; currentSize: string; newSize: string; note: string }
+>;
 
 interface Summary {
   name: string;
-  items: { costume: string; currentSize: string; newSize: string }[];
+  items: { costume: string; currentSize: string; newSize: string; note?: string }[];
 }
 
 const SIZE_MAX_LENGTH = 20;
+const NOTE_MAX_LENGTH = 200;
 
 const getApiStatus = (err: unknown) =>
   (err as { response?: { status?: number } })?.response?.status;
@@ -88,6 +92,7 @@ const SizeChangeFormPage = () => {
         checked: !!r,
         currentSize: r?.currentSize ?? '',
         newSize: r?.newSize ?? '',
+        note: r?.note ?? '',
       };
     });
     setDraft(next);
@@ -116,6 +121,7 @@ const SizeChangeFormPage = () => {
       costume: id,
       currentSize: draft[id].currentSize.trim().toUpperCase(),
       newSize: draft[id].newSize.trim().toUpperCase(),
+      note: draft[id].note.trim(),
     }));
     setSubmitting(true);
     setSubmitError(false);
@@ -207,13 +213,16 @@ const SizeChangeFormPage = () => {
             <p className="mb-2.5 font-semibold">{summary.name}</p>
             <div className="space-y-2">
               {summary.items.map((it) => (
-                <div key={it.costume} className="flex items-center justify-between gap-4">
-                  <span className="text-muted-foreground">{it.costume}</span>
-                  <span className="inline-flex items-center gap-1.5 font-semibold tabular">
-                    {it.currentSize}
-                    <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-                    {it.newSize}
-                  </span>
+                <div key={it.costume}>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-muted-foreground">{it.costume}</span>
+                    <span className="inline-flex items-center gap-1.5 font-semibold tabular">
+                      {it.currentSize}
+                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                      {it.newSize}
+                    </span>
+                  </div>
+                  {it.note && <p className="mt-0.5 text-xs text-muted-foreground">{it.note}</p>}
                 </div>
               ))}
             </div>
@@ -354,6 +363,14 @@ const SizeChangeFormPage = () => {
                           Nhập đủ size hiện tại và size muốn đổi
                         </p>
                       )}
+                      <Input
+                        aria-label={`Ghi chú — ${c.name}`}
+                        placeholder="Ghi chú (nếu có), VD: chỉ đổi chân váy"
+                        maxLength={NOTE_MAX_LENGTH}
+                        className="col-span-3 mt-1 h-[46px] rounded-xl bg-card px-3.5"
+                        value={d.note}
+                        onChange={(e) => patch(c._id, { note: e.target.value })}
+                      />
                     </div>
                   )}
                 </div>

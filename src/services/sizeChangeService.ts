@@ -5,6 +5,8 @@ export interface SizeChangeItem {
   costume: string;
   currentSize: string;
   newSize: string;
+  /** Ghi chú của học sinh (không bắt buộc) */
+  note?: string;
 }
 
 export interface PublicSizeChangeData {
@@ -25,6 +27,7 @@ export interface SizeChangeRequest {
   costume: { _id: string; name: string };
   currentSize: string;
   newSize: string;
+  note?: string;
   updatedAt: string;
 }
 

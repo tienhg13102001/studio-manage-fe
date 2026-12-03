@@ -86,7 +86,8 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
 
   const handleCopy = () => {
     const lines = requests.map(
-      (r) => `${r.student.name} - ${r.costume.name} - ${r.currentSize} - ${r.newSize}`,
+      (r) =>
+        `${r.student.name} - ${r.costume.name} - ${r.currentSize} - ${r.newSize}${r.note ? ` (${r.note})` : ''}`,
     );
     const text = `Đổi size lớp ${classLine} (${requests.length} bộ):\n${lines.join('\n')}`;
     navigator.clipboard.writeText(text).then(() => {
@@ -218,6 +219,7 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
               </span>
               <span className="min-w-0 flex-1 text-muted-foreground max-md:order-last max-md:basis-full">
                 {r.costume.name}
+                {r.note && <span className="text-foreground"> · {r.note}</span>}
               </span>
               <span className="inline-flex items-center gap-1.5 font-semibold tabular max-md:ml-auto">
                 <span className="text-muted-foreground">{r.currentSize}</span>
