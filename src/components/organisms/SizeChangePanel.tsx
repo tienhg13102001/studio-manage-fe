@@ -9,8 +9,10 @@ import {
   Lock,
   RefreshCw,
   Shirt,
+  Trash2,
 } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { sizeChangeService, type SizeChangeRequest } from '../../services/sizeChangeService';
@@ -37,6 +39,11 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
   const [expanded, setExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const listId = useId();
+  /** Đang hỏi xoá: 1 học sinh, hoặc `'all'` = cả lớp */
+  const [confirmTarget, setConfirmTarget] = useState<SizeChangeRequest['student'] | 'all' | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(() => {
     setError(false);
@@ -74,6 +81,31 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
       setSavingLock(false);
     }
   };
+
+  const handleDelete = async () => {
+    if (!confirmTarget) return;
+    const student = confirmTarget === 'all' ? undefined : confirmTarget._id;
+    setDeleting(true);
+    try {
+      await sizeChangeService.remove(customerId, student);
+      setRequests((prev) => (student ? prev.filter((r) => r.student._id !== student) : []));
+      toast.success(
+        confirmTarget === 'all'
+          ? 'Đã xoá tất cả yêu cầu đổi size'
+          : `Đã xoá yêu cầu của ${confirmTarget.name}`,
+      );
+      setConfirmTarget(null);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Không xoá được yêu cầu đổi size'));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const confirmCount =
+    confirmTarget === 'all'
+      ? requests.length
+      : requests.filter((r) => r.student._id === confirmTarget?._id).length;
 
   const linkUrl = `${window.location.origin}/doi-size/${customerId}`;
 
@@ -226,10 +258,46 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
                 <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-foreground">{r.newSize}</span>
               </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Xoá yêu cầu của ${r.student.name}`}
+                title="Xoá yêu cầu của học sinh này"
+                onClick={() => setConfirmTarget(r.student)}
+                className="-my-1 -mr-2 h-8 w-8 text-muted-foreground hover:text-destructive"
+              >
+                <Trash2 />
+              </Button>
             </li>
           ))}
         </ul>
       )}
+      {hasRequests && expanded && (
+        <div className="flex justify-end border-t px-3.5 py-1.5 md:px-5">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setConfirmTarget('all')}
+            className="-mr-2.5 text-muted-foreground hover:text-destructive"
+          >
+            <Trash2 />
+            Xoá tất cả
+          </Button>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={!!confirmTarget}
+        onOpenChange={(o) => !o && !deleting && setConfirmTarget(null)}
+        title={confirmTarget === 'all' ? 'Xoá tất cả yêu cầu đổi size?' : 'Xoá yêu cầu đổi size?'}
+        message={
+          confirmTarget === 'all'
+            ? `Xoá ${confirmCount} yêu cầu của cả lớp. Không hoàn tác được.`
+            : `Xoá ${confirmCount} yêu cầu của ${confirmTarget?.name ?? ''}. Học sinh có thể gửi lại qua link nếu link còn mở.`
+        }
+        confirmLabel={deleting ? 'Đang xoá…' : 'Xoá'}
+        onConfirm={handleDelete}
+      />
     </section>
   );
 };
