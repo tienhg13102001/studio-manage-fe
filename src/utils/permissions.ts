@@ -18,3 +18,13 @@ export const CREW_EDITOR_HINT = 'Quản trị viên sẽ phân công ekip';
  */
 export const isSaleCollaborator = (user: Pick<User, 'roles'> | null | undefined): boolean =>
   !!user?.roles?.includes(4) && !user.roles.some((r) => r === 0 || r === 1);
+
+/**
+ * Roles allowed to add / edit / delete equipment & equipment types and record handover,
+ * return and status changes. Every logged-in user can view the list (read-only).
+ * Keep in sync with backend/src/utils/permissions.ts.
+ */
+export const EQUIPMENT_MANAGER_ROLES: readonly UserRole[] = [0, 1];
+
+export const canManageEquipment = (user: Pick<User, 'roles'> | null | undefined): boolean =>
+  !!user?.roles?.some((r) => EQUIPMENT_MANAGER_ROLES.includes(r));

@@ -1,10 +1,26 @@
 import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { Check, ExternalLink, Eye, EyeOff, Link2Off, Lock, Send, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  ChevronRight,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Link2Off,
+  Lock,
+  Send,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
 import { telegramService, type TelegramStatus } from '../services/telegramService';
+import { equipmentService } from '../services/equipmentService';
+import type { Equipment } from '../types';
+import { formatDate } from '../utils/format';
+import { EquipmentThumb } from '@/components/organisms/equipment';
 import { ROLE_LABELS } from '../types';
 import { Badge, Button, FormField, Input, Skeleton, Spinner } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -483,6 +499,78 @@ function PasswordForm() {
   );
 }
 
+// ── Thiết bị đang cầm ─────────────────────────────────────────────────────────
+
+function MyEquipment() {
+  const [items, setItems] = useState<Equipment[] | null>(null);
+  const [error, setError] = useState(false);
+
+  const load = useCallback(() => {
+    setError(false);
+    equipmentService
+      .getMine()
+      .then(setItems)
+      .catch(() => setError(true));
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (error) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+        <AlertTriangle className="h-4 w-4" aria-hidden />
+        Không tải được thiết bị.
+        <Button variant="outline" size="sm" onClick={load}>
+          Thử lại
+        </Button>
+      </div>
+    );
+  }
+  if (!items) {
+    return (
+      <div role="status" className="space-y-2">
+        <span className="sr-only">Đang tải…</span>
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-full" />
+      </div>
+    );
+  }
+  if (items.length === 0) {
+    return <p className="text-sm text-muted-foreground">Bạn không cầm thiết bị nào của studio.</p>;
+  }
+  return (
+    <div className="space-y-3">
+      <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+        {items.map((e) => (
+          <li key={e._id} className="flex items-center gap-3 px-3.5 py-3">
+            <EquipmentThumb src={e.thumbnail} name={e.name} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-foreground">{e.name}</p>
+              <p className="truncate text-[13px] text-muted-foreground">
+                {[e.type?.name, e.serial].filter(Boolean).join(' · ') || 'Không phân loại'}
+              </p>
+            </div>
+            {e.heldSince && (
+              <span className="tabular shrink-0 text-xs text-muted-foreground">
+                từ {formatDate(e.heldSince)}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Link
+        to="/equipment"
+        className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-foreground underline decoration-primary decoration-2 underline-offset-4"
+      >
+        Xem tất cả thiết bị
+        <ChevronRight className="h-4 w-4" />
+      </Link>
+    </div>
+  );
+}
+
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 const ProfilePage = () => (
@@ -502,6 +590,13 @@ const ProfilePage = () => (
         description="Nhận thông báo lịch chụp mới, cập nhật trạng thái và giao dịch ngay trên điện thoại."
       >
         <TelegramPanel />
+      </SettingsSection>
+      <SettingsSection
+        id="profile-equipment"
+        title="Thiết bị tôi đang cầm"
+        description="Máy ảnh, ống kính, đèn… của studio đang giao cho bạn. Trả lại thì báo quản trị viên ghi nhận."
+      >
+        <MyEquipment />
       </SettingsSection>
       <SettingsSection
         id="profile-password"

@@ -3,6 +3,7 @@ import {
   Banknote,
   Calculator,
   Calendar,
+  Camera,
   ClipboardList,
   HandCoins,
   LayoutDashboard,
@@ -32,6 +33,7 @@ import PackagesPage from '../pages/PackagesPage';
 import FeedbackPage from '../pages/FeedbackPage';
 import SeasonPage from '@/pages/SeasonPage';
 import PackageProfitPage from '../pages/PackageProfitPage';
+import EquipmentPage from '../pages/EquipmentPage';
 
 export type NavIcon = ComponentType<{ className?: string }>;
 
@@ -44,6 +46,8 @@ export interface NavItem {
   component?: ComponentType;
   index?: boolean;
   hidden?: boolean;
+  /** For hidden child routes, sibling child `to` that should appear active in the sidebar. */
+  activeNavTo?: string;
   children?: NavItem[];
 }
 
@@ -86,6 +90,7 @@ export const navItems: NavItem[] = [
         allowedRoles: [0, 1, 2, 4],
         component: CustomerDetailPage,
         hidden: true,
+        activeNavTo: '',
       },
     ],
   },
@@ -95,6 +100,15 @@ export const navItems: NavItem[] = [
     icon: Calendar,
     iconClassName: 'text-indigo-300',
     component: SchedulesPage,
+  },
+  {
+    // Mọi vai trò xem được (chỉ đọc); thêm/sửa/giao nhận chỉ Superadmin & Admin (canManageEquipment).
+    // Mobile: tab bar dưới cố định 4 tab + "Thêm" → trang này nằm trong menu "Thêm".
+    to: '/equipment',
+    label: 'Thiết bị',
+    icon: Camera,
+    iconClassName: 'text-sky-300',
+    component: EquipmentPage,
   },
 ];
 

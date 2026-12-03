@@ -86,6 +86,10 @@ export interface Customer {
   /** Drive photo folder of the class. */
   driveFolderUrl?: string | null;
   driveFolderId?: string | null;
+  /** Chỉ có khi gọi GET /customers?includeHasSchedule=true: lớp đang có lịch chụp chưa huỷ. */
+  hasActiveSchedule?: boolean;
+  /** Chỉ có khi gọi GET /customers?includeScheduleDate=true (hoặc sort=nearestShoot). */
+  shootDate?: string | null;
   createdAt?: string;
 }
 
@@ -286,6 +290,78 @@ export interface CostumeTypeUsage {
   packageCount: number;
   costumeNames: string[];
   packageNames: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Thiết bị (máy ảnh, ống kính, đèn…) — không theo mùa
+// ---------------------------------------------------------------------------
+
+export type EquipmentStatus = 'available' | 'in_use' | 'repair' | 'broken' | 'lost' | 'retired';
+
+export interface EquipmentType {
+  _id: string;
+  name: string;
+  description?: string;
+  createdAt?: string;
+}
+
+export interface EquipmentTypeInput {
+  name: string;
+  description?: string;
+}
+
+export interface EquipmentTypeUsage {
+  equipmentCount: number;
+  equipmentNames: string[];
+}
+
+export type EquipmentUser = Pick<User, '_id' | 'username' | 'name'>;
+
+export interface Equipment {
+  _id: string;
+  name: string;
+  type?: Pick<EquipmentType, '_id' | 'name'> | null;
+  serial?: string;
+  /** Ảnh lớn: chỉ có ở API chi tiết. */
+  image?: string | null;
+  thumbnail?: string | null;
+  purchasePrice?: number | null;
+  /** ISO date */
+  purchaseDate?: string | null;
+  note?: string;
+  status: EquipmentStatus;
+  holder?: EquipmentUser | null;
+  heldSince?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface EquipmentInput {
+  name: string;
+  type: string | null;
+  serial: string;
+  purchasePrice: number | null;
+  /** YYYY-MM-DD */
+  purchaseDate: string | null;
+  note: string;
+  /** Bỏ trống = giữ ảnh cũ; null = xoá ảnh. */
+  image?: string | null;
+  thumbnail?: string | null;
+}
+
+export type EquipmentLogAction = 'assign' | 'transfer' | 'return' | 'status';
+
+export interface EquipmentLog {
+  _id: string;
+  equipment: string;
+  action: EquipmentLogAction;
+  fromUser?: EquipmentUser | null;
+  toUser?: EquipmentUser | null;
+  fromStatus?: EquipmentStatus | null;
+  toStatus?: EquipmentStatus | null;
+  note?: string;
+  performedBy?: EquipmentUser | null;
+  createdAt: string;
 }
 
 export interface Package {
