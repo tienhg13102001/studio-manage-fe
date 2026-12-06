@@ -5,6 +5,8 @@ import type { Season } from '../../types';
 interface SeasonsState {
   list: Season[];
   selectedSeasonId: string;
+  /** Đã tải danh sách mùa xong (kể cả lỗi) — trước đó selectedSeasonId '' chưa phải "Tất cả mùa". */
+  loaded: boolean;
   loading: boolean;
   error: string | null;
 }
@@ -12,6 +14,7 @@ interface SeasonsState {
 const initialState: SeasonsState = {
   list: [],
   selectedSeasonId: '',
+  loaded: false,
   loading: false,
   error: null,
 };
@@ -34,6 +37,7 @@ const seasonsSlice = createSlice({
       })
       .addCase(fetchSeasons.fulfilled, (state, action) => {
         state.loading = false;
+        state.loaded = true;
         state.list = action.payload;
         // Tự động chọn mùa chứa ngày hôm nay nếu chưa chọn gì
         if (!state.selectedSeasonId) {
@@ -48,6 +52,7 @@ const seasonsSlice = createSlice({
       })
       .addCase(fetchSeasons.rejected, (state, action) => {
         state.loading = false;
+        state.loaded = true;
         state.error = action.error.message ?? 'Lỗi tải mùa chụp';
       });
   },

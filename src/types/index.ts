@@ -714,3 +714,89 @@ export interface PaginatedApiResponse<T> {
   data: T[];
   pagination: PaginationMeta;
 }
+
+// ---------------------------------------------------------------------------
+// Báo cáo (GET /api/reports/*) — khớp backend/src/utils/reports.ts
+// ---------------------------------------------------------------------------
+
+export interface ReportGroupRef {
+  /** ObjectId, hoặc `none` cho nhóm "Chưa giao sale" / "Chưa có trường" / "Chưa có gói". */
+  key: string;
+  name: string;
+}
+
+export interface ReportGroupTotal extends ReportGroupRef {
+  /** Số lớp trong nhóm */
+  count: number;
+  value: number;
+}
+
+export interface ReportClassRow {
+  _id: string;
+  className: string;
+  status: CustomerStatus;
+  closed: boolean;
+  school: ReportGroupRef;
+  sale: ReportGroupRef;
+  package: ReportGroupRef;
+  /** Sĩ số */
+  members: number;
+  /** Giá trị dự kiến (0 với lớp chưa chốt) */
+  expected: number;
+  /** Ước tính = giá/HS × sĩ số (+ dịch vụ thêm) vì hợp đồng chưa có tổng tiền */
+  estimated: boolean;
+  /** Giá/HS lấy từ hợp đồng hay giá hiện tại của gói */
+  estimateSource: 'contract_price' | 'package_price' | null;
+  missingContract: boolean;
+  /** Lớp đã chốt chưa có giá trị: không có giá, hoặc sĩ số = 0 */
+  missingReason: 'no_price' | 'no_members' | null;
+  collected: number;
+  /** expected − collected; âm = thu dư */
+  remaining: number;
+}
+
+export interface StatusReport {
+  totalClasses: number;
+  statusCounts: { status: CustomerStatus; label: string; count: number }[];
+  debt: {
+    closedCount: number;
+    /** Lớp đã chốt thiếu hợp đồng — không tính vào các tổng công nợ */
+    missingContractCount: number;
+    expected: number;
+    collected: number;
+    outstanding: number;
+    overpaid: number;
+    rows: ReportClassRow[];
+  };
+  bySale: (ReportGroupRef & { count: number; counts: Record<CustomerStatus, number> })[];
+}
+
+export interface ExpectedRevenueReport {
+  total: number;
+  fromContracts: number;
+  estimated: number;
+  closedCount: number;
+  estimatedCount: number;
+  /** Số lớp ước tính theo giá/HS hiện tại của gói */
+  packagePriceCount: number;
+  bySale: ReportGroupTotal[];
+  bySchool: ReportGroupTotal[];
+  byPackage: ReportGroupTotal[];
+  rows: ReportClassRow[];
+  missingContract: ReportClassRow[];
+}
+
+export interface ActualRevenueReport {
+  total: number;
+  /** Thu không gắn lớp trong mùa — chỉ đối chiếu, không cộng vào total */
+  unlinkedIncome: number;
+  payingCount: number;
+  /** Tổng dự kiến của lớp đã chốt */
+  expected: number;
+  /** Đã thu từ các lớp đã chốt */
+  collectedFromClosed: number;
+  bySale: ReportGroupTotal[];
+  bySchool: ReportGroupTotal[];
+  byPackage: ReportGroupTotal[];
+  rows: ReportClassRow[];
+}

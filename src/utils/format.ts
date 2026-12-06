@@ -43,3 +43,9 @@ export const classLabel = (
   const className = c?.className ?? '';
   return school ? `${className}${sep}${school}` : className;
 };
+
+/** Tỉ lệ 0..1 → "42%" (làm tròn, tối đa 1 chữ số thập phân dưới 10%). */
+export const formatPercent = (ratio: number): string => {
+  const pct = ratio * 100;
+  return `${pct.toLocaleString('vi-VN', { maximumFractionDigits: Math.abs(pct) < 10 ? 1 : 0 })}%`;
+};

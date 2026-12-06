@@ -4,9 +4,11 @@ import {
   Calculator,
   Calendar,
   Camera,
+  ChartColumn,
   ClipboardList,
   HandCoins,
   LayoutDashboard,
+  ListChecks,
   MessageSquare,
   Package,
   Ruler,
@@ -14,8 +16,10 @@ import {
   Settings,
   Shirt,
   Tags,
+  TrendingUp,
   Users,
   UserRoundPlus,
+  Wallet,
   Wrench,
 } from 'lucide-react';
 import type { UserRole } from '../types';
@@ -34,6 +38,10 @@ import FeedbackPage from '../pages/FeedbackPage';
 import SeasonPage from '@/pages/SeasonPage';
 import PackageProfitPage from '../pages/PackageProfitPage';
 import EquipmentPage from '../pages/EquipmentPage';
+import ReportStatusPage from '../pages/reports/ReportStatusPage';
+import ReportExpectedRevenuePage from '../pages/reports/ReportExpectedRevenuePage';
+import ReportActualRevenuePage from '../pages/reports/ReportActualRevenuePage';
+import { REPORT_VIEWER_ROLES } from '../utils/permissions';
 
 export type NavIcon = ComponentType<{ className?: string }>;
 
@@ -200,6 +208,40 @@ export const adminItems: NavItem[] = [
         iconClassName: 'text-emerald-300',
         allowedRoles: [0, 1],
         component: PackageProfitPage,
+      },
+    ],
+  },
+  {
+    // Số liệu theo mùa đang chọn ở topbar; backend cũng chặn 403 ngoài REPORT_VIEWER_ROLES.
+    to: '/reports',
+    label: 'Báo cáo',
+    icon: ChartColumn,
+    iconClassName: 'text-sky-300',
+    allowedRoles: [...REPORT_VIEWER_ROLES],
+    children: [
+      {
+        to: '/status',
+        label: 'Hiện trạng',
+        icon: ListChecks,
+        iconClassName: 'text-slate-300',
+        allowedRoles: [...REPORT_VIEWER_ROLES],
+        component: ReportStatusPage,
+      },
+      {
+        to: '/expected-revenue',
+        label: 'Doanh thu dự kiến',
+        icon: TrendingUp,
+        iconClassName: 'text-sky-300',
+        allowedRoles: [...REPORT_VIEWER_ROLES],
+        component: ReportExpectedRevenuePage,
+      },
+      {
+        to: '/actual-revenue',
+        label: 'Doanh thu thực tế',
+        icon: Wallet,
+        iconClassName: 'text-emerald-300',
+        allowedRoles: [...REPORT_VIEWER_ROLES],
+        component: ReportActualRevenuePage,
       },
     ],
   },

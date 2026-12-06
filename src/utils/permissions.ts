@@ -28,3 +28,12 @@ export const EQUIPMENT_MANAGER_ROLES: readonly UserRole[] = [0, 1];
 
 export const canManageEquipment = (user: Pick<User, 'roles'> | null | undefined): boolean =>
   !!user?.roles?.some((r) => EQUIPMENT_MANAGER_ROLES.includes(r));
+
+/**
+ * Roles allowed to see the "Báo cáo" nav group (class status, expected / actual revenue).
+ * Keep in sync with backend/src/utils/permissions.ts.
+ */
+export const REPORT_VIEWER_ROLES: readonly UserRole[] = [0, 1];
+
+export const canViewReports = (user: Pick<User, 'roles'> | null | undefined): boolean =>
+  !!user?.roles?.some((r) => REPORT_VIEWER_ROLES.includes(r));
