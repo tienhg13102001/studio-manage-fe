@@ -13,7 +13,7 @@ import FeedbackFormPage from './pages/FeedbackFormPage';
 import PortfolioPage from './pages/PortfolioPage';
 import WorldPage from './pages/WorldPage';
 import ProfilePage from './pages/ProfilePage';
-import { ToastContainer } from 'react-toastify';
+import { Slide, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { usePageTitle } from './hooks/usePageTitle';
 import { TooltipProvider } from '@/components/ui';
@@ -102,6 +102,7 @@ function App() {
               position="bottom-right"
               autoClose={3000}
               hideProgressBar={false}
+              transition={Slide}
               className="max-md:!bottom-[calc(68px+env(safe-area-inset-bottom))]"
             />
           </BrowserRouter>
