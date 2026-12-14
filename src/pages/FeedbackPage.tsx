@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Check,
   Lightbulb,
   Link2,
   Mail,
@@ -13,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { feedbackService } from '../services/feedbackService';
+import FeedbackLinkDialog from '../components/organisms/feedback/FeedbackLinkDialog';
 import type { FeedbackItem, FeedbackResponse, FeedbackStats } from '../types';
 import { getSchoolName } from '../types';
 import { formatDateTime } from '../utils/format';
@@ -57,8 +57,6 @@ const RatingPanel = ({ label, item }: { label: string; item: FeedbackItem }) => 
 
 const fmtAvg = (n: number) => n.toFixed(1).replace('.', ',');
 
-const buildPublicLink = () => `${window.location.origin}/feedback`;
-
 const FeedbackPage = () => {
   const [list, setList] = useState<FeedbackResponse[]>([]);
   const [total, setTotal] = useState(0);
@@ -70,7 +68,7 @@ const FeedbackPage = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [linkCopied, setLinkCopied] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -130,16 +128,6 @@ const FeedbackPage = () => {
     }
   };
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(buildPublicLink());
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 2000);
-    } catch {
-      toast.error('Không thể sao chép.');
-    }
-  };
-
   const counts = { all: total, unread: totalUnread, read: totalRead };
   const firstLoad = loading && list.length === 0 && !stats;
 
@@ -153,9 +141,9 @@ const FeedbackPage = () => {
             : `${total} phản hồi · ${totalUnread} chưa đọc`
         }
         action={
-          <Button variant="outline" onClick={copyLink} className="max-md:w-full">
-            {linkCopied ? <Check /> : <Link2 />}
-            {linkCopied ? 'Đã sao chép link' : 'Sao chép link gửi phản hồi'}
+          <Button variant="outline" onClick={() => setLinkOpen(true)} className="max-md:w-full">
+            <Link2 />
+            Sao chép link gửi phản hồi
           </Button>
         }
       />
@@ -390,6 +378,8 @@ const FeedbackPage = () => {
         message="Phản hồi sẽ bị xoá khỏi danh sách và không tính vào điểm trung bình nữa."
         onConfirm={doDelete}
       />
+
+      <FeedbackLinkDialog open={linkOpen} onOpenChange={setLinkOpen} />
     </div>
   );
 };

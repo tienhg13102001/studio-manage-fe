@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  CalendarDays,
   Camera,
   Check,
   Heart,
@@ -12,21 +13,20 @@ import {
   Star,
   type LucideIcon,
 } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import axios from 'axios';
+import { format, isValid } from 'date-fns';
 import Logo from '../components/atoms/Logo';
-import { Button, Combobox, Input, PageLoader, Textarea } from '@/components/ui';
+import { Button, Input, PageLoader, Textarea } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import { getSchoolName, type SchoolRef } from '../types';
+import ShootDayClassPicker from '../components/organisms/feedback/ShootDayClassPicker';
+import { parseDayKey, type ShootClass } from '../components/organisms/feedback/shootDays';
+import { getSchoolName } from '../types';
 
 const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api' });
 
-interface ClassInfo {
-  _id: string;
-  className: string;
-  schoolId?: SchoolRef | null;
-}
+type ClassInfo = ShootClass;
 
 interface FormValues {
   customer: string;
@@ -126,6 +126,15 @@ const textareaCls = 'resize-none rounded-xl bg-muted/60 px-3.5 py-3';
 
 const FeedbackFormPage = () => {
   const { customer: paramCustomerId } = useParams<{ customer: string }>();
+  // Link riêng của lớp có thể kèm ngày chụp: /feedback/:customer?date=YYYY-MM-DD
+  const [searchParams] = useSearchParams();
+  const linkDate = useMemo(() => {
+    const raw = searchParams.get('date');
+    if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+    const d = parseDayKey(raw);
+    return isValid(d) ? d : null;
+  }, [searchParams]);
+  const [shootDay, setShootDay] = useState<string>();
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [fixedClass, setFixedClass] = useState<ClassInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -204,6 +213,7 @@ const FeedbackFormPage = () => {
         suggestion: data.suggestion || undefined,
       });
       setSubmitStatus('success');
+      setShootDay(undefined);
       reset({
         customer: paramCustomerId || '',
         phone: '',
@@ -306,6 +316,12 @@ const FeedbackFormPage = () => {
             ? [fixedClass.className, getSchoolName(fixedClass)].filter(Boolean).join(' · ')
             : 'Gửi phản hồi'}
         </h1>
+        {fixedClass && linkDate && (
+          <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium">
+            <CalendarDays className="h-4 w-4 text-primary-700 dark:text-primary" />
+            Buổi chụp ngày {format(linkDate, 'dd/MM/yyyy')}
+          </p>
+        )}
         <p className="mt-1.5 text-sm text-muted-foreground">
           Ý kiến của bạn giúp studio phục vụ tốt hơn
         </p>
@@ -316,17 +332,14 @@ const FeedbackFormPage = () => {
           <input type="hidden" {...register('customer')} />
         ) : (
           <section className="rounded-2xl border bg-card p-4">
-            <label className="mb-2 block font-display text-[15px] font-bold">
-              Lớp của bạn <span className="text-rose-500">*</span>
-            </label>
-            <Combobox
-              options={classes.map((c) => ({
-                value: c._id,
-                label: getSchoolName(c) ? `${c.className} — ${getSchoolName(c)}` : c.className,
-              }))}
-              value={selectedCustomerId}
-              onChange={(v) => setValue('customer', v, { shouldValidate: true })}
-              placeholder="Chọn lớp…"
+            <ShootDayClassPicker
+              classes={classes}
+              day={shootDay}
+              customer={selectedCustomerId}
+              onChange={({ day, customer }) => {
+                setShootDay(day);
+                setValue('customer', customer, { shouldValidate: !!customer });
+              }}
             />
             {errors.customer && (
               <p className="mt-2 text-xs text-rose-500">{errors.customer.message}</p>
