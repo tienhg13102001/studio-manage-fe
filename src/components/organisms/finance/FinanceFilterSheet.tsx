@@ -7,7 +7,7 @@ import {
   SHEET_CONTROL_CLS,
   type ComboboxOption,
 } from '@/components/ui';
-import type { FinanceFilters, RefundFilter, TxType } from './financeHelpers';
+import type { FinanceFilters, IncomeStatusFilter, RefundFilter, TxType } from './financeHelpers';
 
 interface FinanceFilterSheetProps {
   open: boolean;
@@ -48,6 +48,11 @@ const FinanceFilterSheet = ({
     { v: 'done', label: 'Đã hoàn', dot: 'bg-emerald-600' },
     { v: 'pending', label: 'Chưa hoàn', dot: 'bg-amber-600' },
   ];
+  const incomeStatuses: { v: IncomeStatusFilter; label: string; dot?: string }[] = [
+    { v: '', label: 'Tất cả' },
+    { v: 'received', label: 'Đã nhận', dot: 'bg-emerald-600' },
+    { v: 'pending', label: 'Chờ duyệt', dot: 'bg-amber-600' },
+  ];
   return (
     <FilterSheet
       open={open}
@@ -68,6 +73,21 @@ const FinanceFilterSheet = ({
               onClick={() => onChange({ type: t.v })}
             >
               {t.label}
+            </FilterChip>
+          ))}
+        </div>
+      </FilterSection>
+
+      <FilterSection label="Khoản thu (Kế toán xác nhận)">
+        <div className="flex flex-wrap gap-2">
+          {incomeStatuses.map((r) => (
+            <FilterChip
+              key={r.v || 'all'}
+              active={filters.incomeStatus === r.v}
+              dot={r.dot}
+              onClick={() => onChange({ incomeStatus: r.v })}
+            >
+              {r.label}
             </FilterChip>
           ))}
         </div>

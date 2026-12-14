@@ -47,7 +47,7 @@ export const exportTransactions = async (
     'Mô tả',
     'Người thực hiện',
     'Số tiền',
-    'KT hoàn tiền',
+    'Trạng thái KT',
   ]);
   headerRow.font = { bold: true };
   headerRow.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -67,7 +67,13 @@ export const exportTransactions = async (
       t.description ?? '',
       t.createdBy?.name ?? t.createdBy?.username ?? '',
       income ? t.amount : -t.amount,
-      income ? '' : t.accountantRefunded ? 'Đã hoàn' : 'Chưa hoàn',
+      income
+        ? t.accountantConfirmed
+          ? 'Đã nhận'
+          : 'Chờ duyệt'
+        : t.accountantConfirmed
+          ? 'Đã hoàn'
+          : 'Chưa hoàn',
     ]);
     row.getCell(9).numFmt = '#,##0';
     row.eachCell({ includeEmpty: true }, (cell) => {

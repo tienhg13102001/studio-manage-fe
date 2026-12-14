@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Lock, Trash2 } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import {
@@ -42,11 +42,17 @@ interface TransactionFormModalProps {
   seasons: Season[];
   selectedSeasonId: string;
   isAdmin: boolean;
-  canRefund: boolean;
+  /** Kế toán: may set "KT đã xác nhận" and edit confirmed income. */
+  canConfirm: boolean;
+  /** Confirmed income being edited by a non-accountant: only the description can change. */
+  locked?: boolean;
   onSaved: () => void;
   /** Mobile rows have no inline actions — deleting happens from the edit modal. */
   onDelete?: (tx: TransactionResponse) => void;
 }
+
+const apiMessage = (err: unknown, fallback: string) =>
+  (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback;
 
 /** Create / edit transaction modal (unchanged fields & permissions from the old page). */
 const TransactionFormModal = ({
@@ -60,7 +66,8 @@ const TransactionFormModal = ({
   seasons,
   selectedSeasonId,
   isAdmin,
-  canRefund,
+  canConfirm,
+  locked = false,
   onSaved,
   onDelete,
 }: TransactionFormModalProps) => {
@@ -108,8 +115,8 @@ const TransactionFormModal = ({
       }
       onOpenChange(false);
       onSaved();
-    } catch {
-      toast.error('Có lỗi xảy ra, vui lòng thử lại.');
+    } catch (err) {
+      toast.error(apiMessage(err, 'Có lỗi xảy ra, vui lòng thử lại.'));
     }
   };
 
@@ -123,6 +130,13 @@ const TransactionFormModal = ({
       size="lg"
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+        {locked && (
+          <p className="flex items-start gap-2 rounded-md bg-emerald-600/[0.08] px-3 py-2.5 text-sm text-emerald-900 dark:text-emerald-200">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            Kế toán đã xác nhận đã nhận khoản thu này. Chỉ sửa được mô tả và người thực hiện; số
+            tiền, ngày, lớp, loại, danh mục và mùa đã khoá.
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Loại" required>
             <Controller
@@ -130,7 +144,11 @@ const TransactionFormModal = ({
               control={control}
               rules={{ required: true }}
               render={({ field }) => (
-                <Select value={field.value ?? 'income'} onValueChange={field.onChange}>
+                <Select
+                  value={field.value ?? 'income'}
+                  onValueChange={field.onChange}
+                  disabled={locked}
+                >
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -158,6 +176,7 @@ const TransactionFormModal = ({
                     value={value}
                     onChange={field.onChange}
                     placeholder="-- Chọn danh mục --"
+                    disabled={locked}
                   />
                 );
               }}
@@ -180,6 +199,7 @@ const TransactionFormModal = ({
                   onValueChange={(v) => field.onChange(v ?? '')}
                   onBlur={field.onBlur}
                   aria-invalid={!!errors.amount}
+                  disabled={locked}
                 />
               )}
             />
@@ -190,7 +210,12 @@ const TransactionFormModal = ({
               control={control}
               rules={{ required: true }}
               render={({ field }) => (
-                <DatePicker value={field.value} onChange={field.onChange} placeholder="Chọn ngày" />
+                <DatePicker
+                  value={field.value}
+                  onChange={field.onChange}
+                  placeholder="Chọn ngày"
+                  disabled={locked}
+                />
               )}
             />
           </FormField>
@@ -212,6 +237,7 @@ const TransactionFormModal = ({
                     value={value}
                     onChange={(v) => field.onChange(v || undefined)}
                     placeholder="-- Không có lớp --"
+                    disabled={locked}
                   />
                 );
               }}
@@ -247,7 +273,11 @@ const TransactionFormModal = ({
               name="season"
               control={control}
               render={({ field }) => (
-                <Select value={field.value ?? ''} onValueChange={(v) => field.onChange(v || null)}>
+                <Select
+                  value={field.value ?? ''}
+                  onValueChange={(v) => field.onChange(v || null)}
+                  disabled={locked}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="-- Chọn mùa --" />
                   </SelectTrigger>
@@ -265,10 +295,11 @@ const TransactionFormModal = ({
           <FormField label="Mô tả" htmlFor="description" className="sm:col-span-2">
             <Textarea id="description" rows={2} {...register('description')} />
           </FormField>
-          {canRefund && (
+          {/* New income from the accountant is confirmed automatically → checkbox only when editing */}
+          {canConfirm && (selectedType !== 'income' || (editing && editing.type === 'income')) && (
             <div className="sm:col-span-2">
               <Controller
-                name="accountantRefunded"
+                name="accountantConfirmed"
                 control={control}
                 render={({ field }) => (
                   <label className="flex items-center gap-2 cursor-pointer">
@@ -276,7 +307,9 @@ const TransactionFormModal = ({
                       checked={!!field.value}
                       onCheckedChange={(c) => field.onChange(!!c)}
                     />
-                    <Label className="cursor-pointer">Kế toán đã hoàn tiền</Label>
+                    <Label className="cursor-pointer">
+                      {selectedType === 'income' ? 'Kế toán đã nhận tiền' : 'Kế toán đã hoàn tiền'}
+                    </Label>
                   </label>
                 )}
               />
@@ -284,7 +317,7 @@ const TransactionFormModal = ({
           )}
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          {editing && onDelete && (
+          {editing && onDelete && !locked && (
             <Button
               type="button"
               variant="ghost"

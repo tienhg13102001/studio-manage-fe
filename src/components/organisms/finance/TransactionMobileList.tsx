@@ -1,29 +1,34 @@
 import { ChevronsDown } from 'lucide-react';
-import { Button, Spinner } from '@/components/ui';
+import { Button, Checkbox, Spinner } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import type { Season, TransactionResponse } from '../../../types';
-import RefundStatus from './RefundStatus';
+import AccountantStatus from './AccountantStatus';
 import { EXPENSE_TEXT, INCOME_TEXT, plainAmount, shortDate } from './financeHelpers';
 
 interface TransactionMobileListProps {
   rows: TransactionResponse[];
   total: number;
   season: Season | null;
-  canRefund: boolean;
-  onToggleRefund: (tx: TransactionResponse, value: boolean) => void;
+  /** Accountant: toggles the status, selects pending income for bulk confirm. */
+  canConfirm: boolean;
+  onToggleConfirm: (tx: TransactionResponse, value: boolean) => void;
+  selected: Set<string>;
+  onSelect: (tx: TransactionResponse, checked: boolean) => void;
   onOpen: (tx: TransactionResponse) => void;
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
 }
 
-/** Mobile transaction rows (~54px): color bar, description + signed amount, meta + refund. */
+/** Mobile transaction rows (~54px): color bar, description + signed amount, meta + KT status. */
 const TransactionMobileList = ({
   rows,
   total,
   season,
-  canRefund,
-  onToggleRefund,
+  canConfirm,
+  onToggleConfirm,
+  selected,
+  onSelect,
   onOpen,
   hasMore,
   loadingMore,
@@ -41,6 +46,7 @@ const TransactionMobileList = ({
       <div className="divide-y overflow-hidden rounded-lg border bg-card">
         {rows.map((t) => {
           const income = t.type === 'income';
+          const pendingIncome = income && !t.accountantConfirmed;
           const meta = [shortDate(t.date, season), t.categoryId?.name, t.customer?.className]
             .filter(Boolean)
             .join(' · ');
@@ -53,8 +59,26 @@ const TransactionMobileList = ({
               onKeyDown={(e) => {
                 if (e.target === e.currentTarget && e.key === 'Enter') onOpen(t);
               }}
-              className="flex min-h-[54px] cursor-pointer items-stretch gap-3 px-3 py-2 active:bg-muted/50"
+              className={cn(
+                'flex min-h-[54px] cursor-pointer items-stretch gap-3 px-3 py-2 active:bg-muted/50',
+                selected.has(t._id) && 'bg-amber-500/[0.06]',
+              )}
             >
+              {canConfirm && (
+                // 44px tap target for the checkbox; tapping it never opens the edit sheet
+                <span
+                  className="-my-2 -ml-3 flex w-11 shrink-0 items-center justify-center"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {pendingIncome && (
+                    <Checkbox
+                      checked={selected.has(t._id)}
+                      onCheckedChange={(c) => onSelect(t, c === true)}
+                      aria-label={`Chọn khoản thu ${plainAmount(t.amount)} để duyệt`}
+                    />
+                  )}
+                </span>
+              )}
               <span
                 className={cn(
                   'w-[3px] shrink-0 rounded-full',
@@ -69,7 +93,7 @@ const TransactionMobileList = ({
                   <span
                     className={cn(
                       'shrink-0 text-[14px] font-semibold tabular',
-                      income ? INCOME_TEXT : EXPENSE_TEXT,
+                      pendingIncome ? 'text-muted-foreground' : income ? INCOME_TEXT : EXPENSE_TEXT,
                     )}
                   >
                     {income ? '+' : '−'}
@@ -80,14 +104,12 @@ const TransactionMobileList = ({
                   <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground tabular">
                     {meta}
                   </span>
-                  {!income && (
-                    <RefundStatus
-                      tx={t}
-                      canToggle={canRefund}
-                      onToggle={onToggleRefund}
-                      variant="text"
-                    />
-                  )}
+                  <AccountantStatus
+                    tx={t}
+                    canToggle={canConfirm}
+                    onToggle={onToggleConfirm}
+                    variant="text"
+                  />
                 </div>
               </div>
             </div>

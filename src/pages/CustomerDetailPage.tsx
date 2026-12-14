@@ -46,7 +46,13 @@ import { costumeService } from '../services/costumeService';
 import { externalPhotographerService } from '../services/externalPhotographerService';
 import { scheduleService } from '../services/scheduleService';
 import { transactionService } from '../services/transactionService';
-import { classLabel, formatCurrency, formatDate, formatDateTime } from '../utils/format';
+import {
+  classLabel,
+  formatCompactCurrency,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+} from '../utils/format';
 import { canEditCrew } from '../utils/permissions';
 import type {
   CostumeResponse,
@@ -125,6 +131,25 @@ const Fact = ({
 
 type DetailTab = 'overview' | 'schedules' | 'finance' | 'students';
 const DETAIL_TABS: DetailTab[] = ['overview', 'schedules', 'finance', 'students'];
+
+/** "Chờ KT duyệt" on income the accountant hasn't confirmed yet (not counted in totals). */
+const PendingIncomeBadge = ({
+  tx,
+  className,
+}: {
+  tx: Pick<TransactionResponse, 'type' | 'accountantConfirmed'>;
+  className?: string;
+}) =>
+  tx.type === 'income' && !tx.accountantConfirmed ? (
+    <Badge
+      variant="warning"
+      className={className}
+      title="Chờ Kế toán xác nhận đã nhận — chưa tính vào tổng thu"
+    >
+      <Clock className="h-3 w-3" aria-hidden />
+      Chờ KT duyệt
+    </Badge>
+  ) : null;
 
 const getApiErrorMessage = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback;
@@ -776,9 +801,16 @@ const CustomerDetailPage = () => {
     }
   };
 
+  // Thu chỉ tính khoản Kế toán đã xác nhận đã nhận; khoản chờ duyệt hiện riêng
   const totalIncome = transactions
-    .filter((t) => t.type === 'income')
+    .filter((t) => t.type === 'income' && t.accountantConfirmed)
     .reduce((s, t) => s + t.amount, 0);
+  const pendingIncomeTx = transactions.filter((t) => t.type === 'income' && !t.accountantConfirmed);
+  const pendingIncome = pendingIncomeTx.reduce((s, t) => s + t.amount, 0);
+  /** Khoản thu tiền cọc của lớp (nếu người xem được thu chi). */
+  const depositTx = customer.deposit?.transactionId
+    ? transactions.find((t) => t._id === customer.deposit?.transactionId)
+    : undefined;
   const totalExpense = transactions
     .filter((t) => t.type === 'expense')
     .reduce((s, t) => s + t.amount, 0);
@@ -1147,6 +1179,9 @@ const CustomerDetailPage = () => {
                         {formatCurrency(customer.deposit.amount)}
                         {customer.deposit.date ? ` · ${formatDate(customer.deposit.date)}` : ''}
                       </span>
+                      {depositTx && (
+                        <PendingIncomeBadge tx={depositTx} className="ml-1.5 align-middle" />
+                      )}
                     </Fact>
                   )}
                 </div>
@@ -1397,7 +1432,16 @@ const CustomerDetailPage = () => {
         <div role="tabpanel" id="panel-finance" aria-labelledby="tab-finance" className="space-y-4">
           {transactions.length > 0 && (
             <div className="grid grid-cols-3 gap-2 md:gap-3">
-              <StatCard label="Tổng thu" value={formatCurrency(totalIncome)} tone="positive" />
+              <StatCard
+                label="Tổng thu"
+                value={formatCurrency(totalIncome)}
+                tone="positive"
+                hint={
+                  pendingIncome > 0
+                    ? `Chờ duyệt +${formatCompactCurrency(pendingIncome)}`
+                    : undefined
+                }
+              />
               <StatCard label="Tổng chi" value={formatCurrency(totalExpense)} tone="negative" />
               <StatCard
                 label="Lợi nhuận"
@@ -1454,9 +1498,13 @@ const CustomerDetailPage = () => {
                             {income ? '+' : '−'}
                             {formatCurrency(t.amount)}
                           </span>
-                          <Badge variant={income ? 'success' : 'danger'}>
-                            {income ? 'Thu' : 'Chi'}
-                          </Badge>
+                          {income && !t.accountantConfirmed ? (
+                            <PendingIncomeBadge tx={t} />
+                          ) : (
+                            <Badge variant={income ? 'success' : 'danger'}>
+                              {income ? 'Thu' : 'Chi'}
+                            </Badge>
+                          )}
                         </div>
                       </li>
                     );
@@ -1478,9 +1526,12 @@ const CustomerDetailPage = () => {
                   key: 'type',
                   header: 'Loại',
                   render: (t) => (
-                    <Badge variant={t.type === 'income' ? 'success' : 'danger'}>
-                      {t.type === 'income' ? 'Thu' : 'Chi'}
-                    </Badge>
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <Badge variant={t.type === 'income' ? 'success' : 'danger'}>
+                        {t.type === 'income' ? 'Thu' : 'Chi'}
+                      </Badge>
+                      <PendingIncomeBadge tx={t} />
+                    </span>
                   ),
                 },
                 {

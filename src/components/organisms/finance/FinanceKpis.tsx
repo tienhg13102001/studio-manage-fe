@@ -5,10 +5,14 @@ import { formatPct, marginPct, money, shortMoney, type FinanceKpi } from './fina
 
 interface FinanceKpisProps {
   kpi: FinanceKpi;
-  /** Mobile: số gọn (1,2 tr ₫), lưới 2×2. */
+  /** Mobile / narrow desktop: số gọn (1,2 tr ₫). */
   compact: boolean;
+  /** Mobile: lưới 2 cột (Lợi nhuận chiếm cả hàng). */
+  mobile?: boolean;
   pendingActive: boolean;
   onPendingClick: () => void;
+  pendingIncomeActive: boolean;
+  onPendingIncomeClick: () => void;
   /** Đang tải tổng hợp: khung xương, không hiện số giả. */
   loading?: boolean;
   /** Tổng hợp lỗi: báo lỗi + thử lại thay vì hiện 0 ₫. */
@@ -16,12 +20,68 @@ interface FinanceKpisProps {
   onRetry?: () => void;
 }
 
-/** Tổng thu · Tổng chi · Lợi nhuận · Chưa hoàn tiền (theo mùa / khoảng ngày). */
+/** Ô KPI bấm để lọc (Thu chờ duyệt / Chưa hoàn tiền). */
+const FilterKpi = ({
+  label,
+  value,
+  count,
+  unit,
+  active,
+  onClick,
+  loading,
+  title,
+}: {
+  label: string;
+  value: string;
+  count: number;
+  unit: string;
+  active: boolean;
+  onClick: () => void;
+  loading?: boolean;
+  title: string;
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-pressed={active}
+    disabled={loading}
+    title={title}
+    className={cn(
+      'group flex h-full min-w-0 items-center gap-2 rounded-lg border bg-card px-4 py-3.5 text-left transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-5 md:py-4',
+      active && 'border-foreground ring-1 ring-foreground',
+    )}
+  >
+    <div className="min-w-0 flex-1">
+      <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
+      {loading ? (
+        <span className="mt-2 block h-7 w-24 animate-pulse rounded-md bg-muted" />
+      ) : (
+        <>
+          <p className="tabular mt-1 truncate text-2xl font-bold tracking-tight text-amber-900 dark:text-amber-300">
+            {value}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {count} {unit} · {active ? 'Đang lọc' : 'Bấm để lọc'}
+          </p>
+        </>
+      )}
+    </div>
+    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+  </button>
+);
+
+/**
+ * Tổng thu (đã nhận) · Tổng chi · Lợi nhuận · Thu chờ duyệt · Chưa hoàn tiền (theo mùa / khoảng
+ * ngày). Khoản thu chờ Kế toán duyệt không nằm trong Tổng thu / Lợi nhuận.
+ */
 const FinanceKpis = ({
   kpi,
   compact,
+  mobile,
   pendingActive,
   onPendingClick,
+  pendingIncomeActive,
+  onPendingIncomeClick,
   loading,
   error,
   onRetry,
@@ -53,12 +113,12 @@ const FinanceKpis = ({
   const fmt = compact ? (n: number) => `${shortMoney(n)} ₫` : money;
 
   return (
-    <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-5">
       <StatCard
         label="Tổng thu"
         value={fmt(kpi.income)}
         tone="positive"
-        hint={`${kpi.incomeCount} giao dịch`}
+        hint={`${kpi.incomeCount} khoản đã nhận`}
         loading={loading}
       />
       <StatCard
@@ -74,35 +134,28 @@ const FinanceKpis = ({
         tone={profit < 0 ? 'negative' : 'default'}
         hint={margin !== null ? `Biên lợi nhuận ${formatPct(margin)}` : 'Chưa có thu'}
         loading={loading}
+        className={cn(mobile && 'col-span-2')}
       />
-      <button
-        type="button"
+      <FilterKpi
+        label="Thu chờ duyệt"
+        value={fmt(kpi.pendingIncome)}
+        count={kpi.pendingIncomeCount}
+        unit="khoản"
+        active={pendingIncomeActive}
+        onClick={onPendingIncomeClick}
+        loading={loading}
+        title="Lọc các khoản thu chờ Kế toán xác nhận đã nhận (chưa tính vào Tổng thu)"
+      />
+      <FilterKpi
+        label="Chưa hoàn tiền"
+        value={fmt(kpi.pendingRefund)}
+        count={kpi.pendingRefundCount}
+        unit="khoản"
+        active={pendingActive}
         onClick={onPendingClick}
-        aria-pressed={pendingActive}
-        disabled={loading}
+        loading={loading}
         title="Lọc các khoản chi chưa hoàn tiền"
-        className={cn(
-          'group flex h-full min-w-0 items-center gap-2 rounded-lg border bg-card px-4 py-3.5 text-left transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-5 md:py-4',
-          pendingActive && 'border-foreground ring-1 ring-foreground',
-        )}
-      >
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-muted-foreground">Chưa hoàn tiền</p>
-          {loading ? (
-            <span className="mt-2 block h-7 w-24 animate-pulse rounded-md bg-muted" />
-          ) : (
-            <>
-              <p className="tabular mt-1 truncate text-2xl font-bold tracking-tight text-amber-900 dark:text-amber-300">
-                {fmt(kpi.pendingRefund)}
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {kpi.pendingRefundCount} khoản · {pendingActive ? 'Đang lọc' : 'Bấm để lọc'}
-              </p>
-            </>
-          )}
-        </div>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-      </button>
+      />
     </div>
   );
 };

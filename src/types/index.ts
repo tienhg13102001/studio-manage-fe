@@ -78,7 +78,8 @@ export interface Customer {
   source?: string;
   lostReason?: string;
   statusChangedAt?: string;
-  deposit?: { amount: number; date: string };
+  /** `transactionId`: khoản thu tiền cọc đã tạo (để xem trạng thái Kế toán xác nhận). */
+  deposit?: { amount: number; date: string; transactionId?: string | null };
   /** Ngày dự kiến chụp (ISO) — optional. */
   expectedShootDate?: string | null;
   /** Class contract — `null`/missing when none yet. */
@@ -565,7 +566,14 @@ export interface Transaction {
   description?: string;
   date: string;
   createdBy: string | null;
-  accountantRefunded?: boolean;
+  /**
+   * "Kế toán đã xác nhận": khoản chi = đã hoàn tiền; khoản thu = đã nhận (khoản thu chưa xác nhận
+   * không tính vào mọi tổng thu). Chỉ Kế toán (role 5) đổi được.
+   */
+  accountantConfirmed?: boolean;
+  /** Kế toán xác nhận khoản thu (populate name / username khi GET). */
+  accountantConfirmedBy?: Pick<User, '_id' | 'name' | 'username'> | string | null;
+  accountantConfirmedAt?: string | null;
   season?: string | null;
   createdAt?: string;
 }
@@ -590,6 +598,9 @@ export interface TransactionSummaryRow {
   count: number;
   incomeCount: number;
   expenseCount: number;
+  /** Income waiting for the accountant (NOT included in `income` / `profit`). */
+  pendingIncome: number;
+  pendingIncomeCount: number;
   /** Expenses the accountant hasn't refunded yet. */
   pendingRefund: number;
   pendingRefundCount: number;
@@ -597,11 +608,15 @@ export interface TransactionSummaryRow {
 
 /** Totals of the whole filtered set (GET /transactions `pagination.totals`). */
 export interface TransactionTotals {
+  /** Confirmed (received) income only. */
   income: number;
-  expense: number;
-  pendingRefund: number;
   incomeCount: number;
+  /** Income waiting for the accountant. */
+  pendingIncome: number;
+  pendingIncomeCount: number;
+  expense: number;
   expenseCount: number;
+  pendingRefund: number;
 }
 
 export interface PaginatedResponse<T> {

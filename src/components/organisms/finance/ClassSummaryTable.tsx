@@ -11,6 +11,7 @@ import {
   money,
   plainAmount,
   shortMoney,
+  signed,
 } from './financeHelpers';
 
 interface ClassSummaryTableProps {
@@ -50,6 +51,18 @@ const PendingPill = ({ amount }: { amount: number }) =>
   ) : (
     <span className="text-muted-foreground">—</span>
   );
+
+/** Income waiting for the accountant — shown next to (never inside) the confirmed total. */
+const PendingIncomePill = ({ amount, count }: { amount: number; count?: number }) =>
+  amount > 0 ? (
+    <span
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-500/15 px-1.5 py-px text-xs font-semibold text-amber-800 tabular dark:text-amber-300"
+      title={`Thu chờ Kế toán duyệt${count ? ` (${count} khoản)` : ''} — chưa tính vào tổng thu`}
+    >
+      <Clock className="h-3 w-3" aria-hidden />
+      <span className="sr-only">Chờ duyệt </span>+{shortMoney(amount)}
+    </span>
+  ) : null;
 
 const th =
   'sticky top-0 z-10 h-9 whitespace-nowrap bg-muted/95 px-2.5 text-left text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground backdrop-blur first:pl-4 last:pr-4';
@@ -99,14 +112,19 @@ const ClassSummaryTable = ({ rows, loading, error, onRetry, compact }: ClassSumm
               <span className="text-xs text-muted-foreground tabular">{r.count ?? 0} GD</span>
             </div>
             <div className="mt-1 flex items-center gap-3 text-[13px] tabular">
-              <span className={INCOME_TEXT}>+{shortMoney(r.income)}</span>
-              <span className={EXPENSE_TEXT}>−{shortMoney(r.expense)}</span>
+              <span className={INCOME_TEXT}>{signed(r.income, '+', shortMoney)}</span>
+              <span className={EXPENSE_TEXT}>{signed(r.expense, '−', shortMoney)}</span>
               <span className="font-semibold text-foreground">= {shortMoney(r.profit)}</span>
               <MarginPill profit={r.profit} income={r.income} />
               <span className="ml-auto">
                 {r.pendingRefund > 0 && <PendingPill amount={r.pendingRefund} />}
               </span>
             </div>
+            {(r.pendingIncome ?? 0) > 0 && (
+              <p className="mt-1 text-xs text-amber-800 tabular dark:text-amber-300">
+                Thu chờ duyệt +{shortMoney(r.pendingIncome)} · {r.pendingIncomeCount} khoản
+              </p>
+            )}
           </div>
         ))}
         {rows.length === 0 ? (
@@ -119,10 +137,15 @@ const ClassSummaryTable = ({ rows, loading, error, onRetry, compact }: ClassSumm
               Tổng {classCount} lớp · {totalCount} GD
             </div>
             <div className="mt-1 flex flex-wrap gap-x-3">
-              <span className={INCOME_TEXT}>+{shortMoney(sum.income)}</span>
-              <span className={EXPENSE_TEXT}>−{shortMoney(sum.expense)}</span>
+              <span className={INCOME_TEXT}>{signed(sum.income, '+', shortMoney)}</span>
+              <span className={EXPENSE_TEXT}>{signed(sum.expense, '−', shortMoney)}</span>
               <span className="font-semibold">= {shortMoney(profit)}</span>
             </div>
+            {sum.pendingIncome > 0 && (
+              <div className="mt-1 text-xs font-normal text-amber-800 dark:text-amber-300">
+                Thu chờ duyệt +{shortMoney(sum.pendingIncome)} · {sum.pendingIncomeCount} khoản
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -132,12 +155,12 @@ const ClassSummaryTable = ({ rows, loading, error, onRetry, compact }: ClassSumm
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
       <div className="relative min-h-[240px] flex-1 overflow-auto">
-        <table className="w-full min-w-[820px] table-fixed border-separate border-spacing-0 text-[13px]">
+        <table className="w-full min-w-[880px] table-fixed border-separate border-spacing-0 text-[13px]">
           <colgroup>
             <col className="w-[96px]" />
             <col />
             <col className="w-[80px]" />
-            <col className="w-[150px]" />
+            <col className="w-[210px]" />
             <col className="w-[150px]" />
             <col className="w-[190px]" />
             <col className="w-[130px]" />
@@ -171,11 +194,14 @@ const ClassSummaryTable = ({ rows, loading, error, onRetry, compact }: ClassSumm
                   {getSchoolName(r.customer)}
                 </td>
                 <td className={cn(td, 'text-right tabular')}>{r.count ?? 0}</td>
-                <td className={cn(td, 'whitespace-nowrap text-right tabular', INCOME_TEXT)}>
-                  +{money(r.income)}
+                <td className={cn(td, 'whitespace-nowrap text-right tabular')}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <PendingIncomePill amount={r.pendingIncome ?? 0} count={r.pendingIncomeCount} />
+                    <span className={INCOME_TEXT}>{signed(r.income, '+')}</span>
+                  </span>
                 </td>
                 <td className={cn(td, 'whitespace-nowrap text-right tabular', EXPENSE_TEXT)}>
-                  −{money(r.expense)}
+                  {signed(r.expense, '−')}
                 </td>
                 <td className={cn(td, 'whitespace-nowrap text-right')}>
                   <span className="inline-flex items-center gap-1.5">
@@ -204,11 +230,14 @@ const ClassSummaryTable = ({ rows, loading, error, onRetry, compact }: ClassSumm
                   <span className="whitespace-nowrap">Tổng {classCount} lớp</span>
                 </td>
                 <td className={cn(td, 'text-right')}>{totalCount}</td>
-                <td className={cn(td, 'whitespace-nowrap text-right', INCOME_TEXT)}>
-                  +{money(sum.income)}
+                <td className={cn(td, 'whitespace-nowrap text-right')}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <PendingIncomePill amount={sum.pendingIncome} count={sum.pendingIncomeCount} />
+                    <span className={INCOME_TEXT}>{signed(sum.income, '+')}</span>
+                  </span>
                 </td>
                 <td className={cn(td, 'whitespace-nowrap text-right', EXPENSE_TEXT)}>
-                  −{money(sum.expense)}
+                  {signed(sum.expense, '−')}
                 </td>
                 <td className={cn(td, 'whitespace-nowrap text-right')}>
                   {money(profit)}

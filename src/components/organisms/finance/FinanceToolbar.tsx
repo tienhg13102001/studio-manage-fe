@@ -199,6 +199,18 @@ const FinanceToolbar = ({
           <X className="h-3.5 w-3.5 opacity-70" />
         </button>
       )}
+      {list && filters.incomeStatus && (
+        <button
+          type="button"
+          onClick={() => onChange({ incomeStatus: '' })}
+          className="inline-flex h-[34px] items-center gap-1.5 rounded-full border border-primary/50 bg-amber-50 px-3 text-[13px] font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+          aria-label="Bỏ lọc trạng thái khoản thu"
+        >
+          <Clock className="h-3.5 w-3.5" />
+          {filters.incomeStatus === 'pending' ? 'Thu chờ duyệt' : 'Thu đã nhận'}
+          <X className="h-3.5 w-3.5 opacity-70" />
+        </button>
+      )}
       {canReset && (
         <Button variant="link" className="h-[34px] px-2" onClick={onReset}>
           Xoá lọc

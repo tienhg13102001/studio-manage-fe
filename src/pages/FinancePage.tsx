@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { CheckCheck, Download, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { Button, ConfirmDialog, Input, PageHeader, Spinner } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -24,6 +24,7 @@ import {
   kpiFromSummary,
   rangeLabel,
   shortMoney,
+  signed,
   type FinanceFilters,
   type TxSort,
 } from '../components/organisms/finance/financeHelpers';
@@ -44,6 +45,7 @@ import { fetchUsers } from '../store/slices/usersSlice';
 import type { TransactionResponse } from '../types';
 import { getSchoolName } from '../types';
 import { classLabel } from '../utils/format';
+import { isAccountant, isIncomeLockedFor } from '../utils/permissions';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MOBILE_PAGE_SIZE = 20;
@@ -53,11 +55,14 @@ const MAX_LIMIT = 500;
 const FinancePage = () => {
   const { user } = useAuth();
   const isAdmin = user?.roles.some((r) => r === 0 || r === 1) ?? false;
-  const canRefund = user?.roles.some((r) => r === 5) ?? false;
+  /** Kế toán: confirms expenses (refunded) and income (received). */
+  const canConfirm = isAccountant(user);
   /** Privileged users (admin / accountant) see everyone's transactions. */
-  const privileged = isAdmin || canRefund;
+  const privileged = isAdmin || canConfirm;
   // The dense table needs ~1024px; narrower screens (incl. tablets with the sidebar) get the list
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  /** Five KPI cards fit full amounts only from 2xl; below that use compact amounts. */
+  const isWide = useMediaQuery('(min-width: 1536px)');
 
   const dispatch = useAppDispatch();
   const {
@@ -94,6 +99,9 @@ const FinancePage = () => {
   const [editing, setEditing] = useState<TransactionResponse | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TransactionResponse | null>(null);
   const [exporting, setExporting] = useState(false);
+  /** Pending income selected for "Duyệt đã nhận" (accountant only). */
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   /** Background refresh (after a mutation / load more): no loading overlay. */
   const [softReload, setSoftReload] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -167,6 +175,18 @@ const FinancePage = () => {
     if (!loading) setSoftReload(false);
   }, [loading]);
 
+  // Keep only selections that are still visible pending income (after reload / filter / page change)
+  useEffect(() => {
+    setSelected((prev) => {
+      if (prev.size === 0) return prev;
+      const visible = new Set(
+        transactions.filter((t) => t.type === 'income' && !t.accountantConfirmed).map((t) => t._id),
+      );
+      const next = new Set([...prev].filter((id) => visible.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [transactions]);
+
   // A new season starts from the first page
   useEffect(() => {
     setPage(1);
@@ -187,9 +207,13 @@ const FinancePage = () => {
     setSoftReload(false);
     setFilters((f) => {
       const next = { ...f, ...patch };
-      // Refund status only exists on expenses: Thu ⇄ hoàn tiền are mutually exclusive
+      // Refund status only exists on expenses, receipt status only on income: keep them consistent
       if (patch.type === 'income') next.refund = '';
       else if (patch.refund && next.type === 'income') next.type = '';
+      if (patch.type === 'expense') next.incomeStatus = '';
+      else if (patch.incomeStatus && next.type === 'expense') next.type = '';
+      if (patch.refund) next.incomeStatus = '';
+      else if (patch.incomeStatus) next.refund = '';
       // Keep the category only if it matches the selected type
       if (patch.type !== undefined && next.categoryId && next.type) {
         const cat = categories.find((c) => c._id === next.categoryId);
@@ -245,16 +269,75 @@ const FinancePage = () => {
     setModalOpen(true);
   };
 
-  const toggleRefund = async (t: TransactionResponse, value: boolean) => {
-    dispatch(patchTransaction({ id: t._id, changes: { accountantRefunded: value } }));
+  /** Accountant toggles "KT đã xác nhận": expense = refunded, income = received. */
+  const toggleConfirm = async (t: TransactionResponse, value: boolean) => {
+    dispatch(patchTransaction({ id: t._id, changes: { accountantConfirmed: value } }));
     try {
-      await transactionService.update(t._id, { accountantRefunded: value });
+      if (t.type === 'income') {
+        await transactionService.confirmIncome(t._id, value);
+        toast.success(value ? 'Đã xác nhận đã nhận tiền.' : 'Đã chuyển khoản thu về chờ duyệt.');
+      } else {
+        await transactionService.update(t._id, { accountantConfirmed: value });
+      }
       reload();
     } catch {
-      dispatch(patchTransaction({ id: t._id, changes: { accountantRefunded: !value } }));
-      toast.error('Không thể cập nhật trạng thái hoàn tiền.');
+      dispatch(patchTransaction({ id: t._id, changes: { accountantConfirmed: !value } }));
+      toast.error(
+        t.type === 'income'
+          ? 'Không thể cập nhật trạng thái khoản thu.'
+          : 'Không thể cập nhật trạng thái hoàn tiền.',
+      );
     }
   };
+
+  const selectTx = (t: TransactionResponse, checked: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(t._id);
+      else next.delete(t._id);
+      return next;
+    });
+
+  const selectAllPending = (checked: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const t of transactions) {
+        if (t.type !== 'income' || t.accountantConfirmed) continue;
+        if (checked) next.add(t._id);
+        else next.delete(t._id);
+      }
+      return next;
+    });
+
+  const confirmSelected = async () => {
+    const ids = [...selected];
+    if (!ids.length) return;
+    setBulkBusy(true);
+    try {
+      const res = await transactionService.confirmIncomeBulk(ids, true);
+      const skipped = res.skipped?.length ?? 0;
+      // Khoản đã được duyệt / bị xoá / không còn là khoản thu trong lúc chọn → bỏ qua, không lỗi cả lô
+      if (skipped > 0) {
+        toast.warn(
+          `Đã duyệt ${res.updated} khoản thu, bỏ qua ${skipped} khoản (đã được duyệt, đã xoá hoặc không còn là khoản thu).`,
+        );
+      } else {
+        toast.success(`Đã duyệt ${res.updated} khoản thu.`);
+      }
+    } catch (err) {
+      toast.error(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+          'Duyệt thất bại, vui lòng thử lại.',
+      );
+    } finally {
+      // Thành công hay lỗi đều tải lại để danh sách / tổng khớp với máy chủ
+      setSelected(new Set());
+      reload();
+      setBulkBusy(false);
+    }
+  };
+
+  const isLocked = (t: TransactionResponse) => isIncomeLockedFor(t, user);
 
   const doDelete = async () => {
     if (!deleteTarget) return;
@@ -263,8 +346,11 @@ const FinancePage = () => {
       toast.success('Đã xoá giao dịch.');
       setModalOpen(false);
       reload();
-    } catch {
-      toast.error('Xoá thất bại, vui lòng thử lại.');
+    } catch (err) {
+      toast.error(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+          'Xoá thất bại, vui lòng thử lại.',
+      );
     }
     setDeleteTarget(null);
   };
@@ -305,6 +391,24 @@ const FinancePage = () => {
     setSearchInput('');
     changeFilters({
       refund: 'pending',
+      type: '',
+      customer: '',
+      categoryId: '',
+      createdBy: '',
+      search: '',
+    });
+  };
+  const pendingIncomeActive = filters.incomeStatus === 'pending';
+  const togglePendingIncome = () => {
+    setTab('list');
+    if (pendingIncomeActive) {
+      changeFilters({ incomeStatus: '' });
+      return;
+    }
+    // Match the KPI: all income waiting for the accountant in the season / date range
+    setSearchInput('');
+    changeFilters({
+      incomeStatus: 'pending',
       type: '',
       customer: '',
       categoryId: '',
@@ -357,7 +461,7 @@ const FinancePage = () => {
   const datePlaceholder = season
     ? rangeLabel(season.startDate.slice(0, 10), season.endDate.slice(0, 10))
     : 'Khoảng ngày';
-  const txCount = kpi.incomeCount + kpi.expenseCount;
+  const txCount = kpi.incomeCount + kpi.pendingIncomeCount + kpi.expenseCount;
   /** Số tổng hợp chưa thuộc phạm vi đang xem (mới vào / vừa đổi mùa, khoảng ngày): hiện khung chờ. */
   const summaryStale =
     !summaryError &&
@@ -408,6 +512,13 @@ const FinancePage = () => {
       key: 'refund',
       label: filters.refund === 'pending' ? 'Chưa hoàn' : 'Đã hoàn',
       clear: { refund: '' },
+    });
+  }
+  if (filters.incomeStatus) {
+    chips.push({
+      key: 'incomeStatus',
+      label: filters.incomeStatus === 'pending' ? 'Thu chờ duyệt' : 'Thu đã nhận',
+      clear: { incomeStatus: '' },
     });
   }
   if (filters.customer) {
@@ -470,9 +581,12 @@ const FinancePage = () => {
 
       <FinanceKpis
         kpi={kpi}
-        compact={!isDesktop}
+        compact={!isWide}
+        mobile={!isDesktop}
         pendingActive={pendingActive}
         onPendingClick={togglePending}
+        pendingIncomeActive={pendingIncomeActive}
+        onPendingIncomeClick={togglePendingIncome}
         loading={summaryStale}
         error={!!summaryError}
         onRetry={fetchSummary}
@@ -568,14 +682,60 @@ const FinancePage = () => {
                   ))}
                 </div>
                 <span className="shrink-0 text-xs text-muted-foreground tabular">
-                  <span className={INCOME_TEXT}>Thu +{shortMoney(totals?.income ?? 0)}</span>
+                  <span className={INCOME_TEXT}>
+                    Thu {signed(totals?.income ?? 0, '+', shortMoney)}
+                  </span>
+                  {(totals?.pendingIncome ?? 0) > 0 && (
+                    <>
+                      {' · '}
+                      <span className="text-amber-800 dark:text-amber-300">
+                        Chờ +{shortMoney(totals?.pendingIncome ?? 0)}
+                      </span>
+                    </>
+                  )}
                   {' · '}
-                  <span className={EXPENSE_TEXT}>Chi −{shortMoney(totals?.expense ?? 0)}</span>
+                  <span className={EXPENSE_TEXT}>
+                    Chi {signed(totals?.expense ?? 0, '−', shortMoney)}
+                  </span>
                 </span>
               </div>
             </>
           )}
           {tab === 'summary' && searchBox}
+        </div>
+      )}
+
+      {/* Accountant bulk confirm of the selected pending income */}
+      {canConfirm && tab === 'list' && selected.size > 0 && (
+        <div
+          role="region"
+          aria-label="Duyệt khoản thu đã chọn"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-foreground/20 bg-card px-3 py-2 text-sm"
+        >
+          <span className="min-w-0 basis-full text-foreground sm:flex-1 sm:basis-auto">
+            Đã chọn <b className="tabular">{selected.size}</b> khoản thu chờ duyệt ·{' '}
+            <span className="font-semibold tabular">
+              +
+              {shortMoney(
+                transactions
+                  .filter((t) => selected.has(t._id))
+                  .reduce((sum, t) => sum + t.amount, 0),
+              )}{' '}
+              ₫
+            </span>
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            onClick={() => setSelected(new Set())}
+          >
+            Bỏ chọn
+          </Button>
+          <Button size="sm" onClick={confirmSelected} disabled={bulkBusy}>
+            {bulkBusy ? <Spinner size="sm" /> : <CheckCheck />}
+            Duyệt đã nhận ({selected.size})
+          </Button>
         </div>
       )}
 
@@ -591,8 +751,12 @@ const FinancePage = () => {
               setPage(1);
               setSort((s) => (s === 'date_desc' ? 'date_asc' : 'date_desc'));
             }}
-            canRefund={canRefund}
-            onToggleRefund={toggleRefund}
+            canConfirm={canConfirm}
+            onToggleConfirm={toggleConfirm}
+            isLocked={isLocked}
+            selected={selected}
+            onSelect={selectTx}
+            onSelectAll={selectAllPending}
             onEdit={openEdit}
             onDelete={setDeleteTarget}
             totals={totals}
@@ -618,8 +782,10 @@ const FinancePage = () => {
                 rows={transactions}
                 total={total}
                 season={season}
-                canRefund={canRefund}
-                onToggleRefund={toggleRefund}
+                canConfirm={canConfirm}
+                onToggleConfirm={toggleConfirm}
+                selected={selected}
+                onSelect={selectTx}
                 onOpen={openEdit}
                 hasMore={!listLoading && transactions.length < total}
                 loadingMore={loadingMore}
@@ -668,7 +834,8 @@ const FinancePage = () => {
         seasons={seasons}
         selectedSeasonId={selectedSeasonId}
         isAdmin={isAdmin}
-        canRefund={canRefund}
+        canConfirm={canConfirm}
+        locked={!!editing && isLocked(editing)}
         onSaved={reload}
         onDelete={isDesktop ? undefined : setDeleteTarget}
       />
