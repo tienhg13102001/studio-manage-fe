@@ -45,13 +45,13 @@ const FinanceFilterSheet = ({
   ];
   const refunds: { v: RefundFilter; label: string; dot?: string }[] = [
     { v: '', label: 'Tất cả' },
-    { v: 'done', label: 'Đã hoàn', dot: 'bg-emerald-600' },
+    { v: 'done', label: 'Đã hoàn', dot: 'bg-sky-700 dark:bg-sky-400' },
     { v: 'pending', label: 'Chưa hoàn', dot: 'bg-amber-600' },
   ];
   const incomeStatuses: { v: IncomeStatusFilter; label: string; dot?: string }[] = [
     { v: '', label: 'Tất cả' },
     { v: 'received', label: 'Đã nhận', dot: 'bg-emerald-600' },
-    { v: 'pending', label: 'Chờ duyệt', dot: 'bg-amber-600' },
+    { v: 'pending', label: 'Chờ duyệt', dot: 'bg-violet-500' },
   ];
   return (
     <FilterSheet

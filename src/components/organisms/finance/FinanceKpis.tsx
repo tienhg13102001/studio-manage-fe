@@ -30,6 +30,7 @@ const FilterKpi = ({
   onClick,
   loading,
   title,
+  valueClass,
 }: {
   label: string;
   value: string;
@@ -39,6 +40,8 @@ const FilterKpi = ({
   onClick: () => void;
   loading?: boolean;
   title: string;
+  /** Value color, matching the status pill it filters. */
+  valueClass: string;
 }) => (
   <button
     type="button"
@@ -57,7 +60,7 @@ const FilterKpi = ({
         <span className="mt-2 block h-7 w-24 animate-pulse rounded-md bg-muted" />
       ) : (
         <>
-          <p className="tabular mt-1 truncate text-2xl font-bold tracking-tight text-amber-900 dark:text-amber-300">
+          <p className={cn('tabular mt-1 truncate text-2xl font-bold tracking-tight', valueClass)}>
             {value}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -145,6 +148,7 @@ const FinanceKpis = ({
         onClick={onPendingIncomeClick}
         loading={loading}
         title="Lọc các khoản thu chờ Kế toán xác nhận đã nhận (chưa tính vào Tổng thu)"
+        valueClass="text-violet-700 dark:text-violet-300"
       />
       <FilterKpi
         label="Chưa hoàn tiền"
@@ -155,6 +159,7 @@ const FinanceKpis = ({
         onClick={onPendingClick}
         loading={loading}
         title="Lọc các khoản chi chưa hoàn tiền"
+        valueClass="text-amber-900 dark:text-amber-300"
       />
     </div>
   );

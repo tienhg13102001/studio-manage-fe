@@ -24,6 +24,18 @@ const TITLES = {
   income: { done: 'Chuyển về chờ duyệt', pending: 'Xác nhận đã nhận tiền' },
 } as const;
 
+const TONES = {
+  expense: { done: 'info', pending: 'warning' },
+  income: { done: 'success', pending: 'violet' },
+} as const;
+
+const TEXT_TONE = {
+  success: 'text-emerald-700 dark:text-emerald-300',
+  info: 'text-sky-800 dark:text-sky-300',
+  warning: 'text-amber-800 dark:text-amber-300',
+  violet: 'text-violet-700 dark:text-violet-300',
+} as const;
+
 const confirmerName = (tx: TransactionResponse) => {
   const by = tx.accountantConfirmedBy;
   return by && typeof by === 'object' ? by.name || by.username : '';
@@ -40,12 +52,14 @@ const AccountantStatus = ({ tx, canToggle, onToggle, variant = 'pill' }: Account
       {label}
     </>
   );
+  // Each state has its own color: Đã nhận green, Đã hoàn blue, Chờ duyệt violet, Chưa hoàn amber.
+  const tone = TONES[tx.type][key];
   const cls =
     variant === 'pill'
-      ? cn(badgeVariants({ variant: done ? 'success' : 'warning' }), 'gap-1 px-2')
+      ? cn(badgeVariants({ variant: tone }), 'gap-1 px-2')
       : cn(
           'inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold',
-          done ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300',
+          TEXT_TONE[tone],
         );
   // Who / when the income was confirmed (shown on hover)
   const who = tx.type === 'income' && done ? confirmerName(tx) : '';
