@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Lightbulb,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { feedbackService } from '../services/feedbackService';
+import { useAppSelector } from '../store';
 import FeedbackLinkDialog from '../components/organisms/feedback/FeedbackLinkDialog';
 import type { FeedbackItem, FeedbackResponse, FeedbackStats } from '../types';
 import { getSchoolName } from '../types';
@@ -69,26 +70,45 @@ const FeedbackPage = () => {
   const [loadError, setLoadError] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
+  const {
+    list: seasons,
+    selectedSeasonId,
+    loaded: seasonsLoaded,
+  } = useAppSelector((s) => s.seasons);
+  const seasonName = seasons.find((s) => s._id === selectedSeasonId)?.name;
 
+  // Đổi mùa → về trang 1
+  const [seasonKey, setSeasonKey] = useState(selectedSeasonId);
+  if (seasonKey !== selectedSeasonId) {
+    setSeasonKey(selectedSeasonId);
+    setPage(1);
+  }
+
+  // Chỉ nhận kết quả của lần tải mới nhất (đổi mùa/tab nhanh không bị dữ liệu cũ đè)
+  const requestId = useRef(0);
   const load = useCallback(async () => {
+    if (!seasonsLoaded) return;
+    const id = ++requestId.current;
     setLoading(true);
     setLoadError(false);
     try {
       const params: Record<string, string | number> = { page, limit: LIMIT };
       if (filter === 'unread') params.isRead = 'false';
       else if (filter === 'read') params.isRead = 'true';
+      if (selectedSeasonId) params.season = selectedSeasonId;
       const res = await feedbackService.getAll(params);
+      if (id !== requestId.current) return;
       setList(res.data);
       setTotal(res.total);
       setTotalRead(res.totalRead);
       setTotalUnread(res.totalUnread);
       setStats(res.stats);
     } catch {
-      setLoadError(true);
+      if (id === requestId.current) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
-  }, [page, filter]);
+  }, [page, filter, selectedSeasonId, seasonsLoaded]);
 
   useEffect(() => {
     load();
@@ -146,7 +166,7 @@ const FeedbackPage = () => {
         description={
           firstLoad || loadError
             ? 'Đánh giá của các lớp sau buổi chụp.'
-            : `${total} phản hồi · ${totalUnread} chưa đọc`
+            : `${seasonName ?? 'Tất cả mùa'} · ${total} phản hồi · ${totalUnread} chưa đọc`
         }
         action={
           <Button variant="outline" onClick={() => setLinkOpen(true)} className="max-md:w-full">
