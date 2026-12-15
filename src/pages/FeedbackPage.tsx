@@ -107,9 +107,17 @@ const FeedbackPage = () => {
   const toggleRead = async (fb: FeedbackResponse) => {
     try {
       const updated = await feedbackService.markRead(fb._id, !fb.isRead);
-      setList((prev) => prev.map((f) => (f._id === fb._id ? { ...f, isRead: updated.isRead } : f)));
       setTotalUnread((n) => n + (updated.isRead ? -1 : 1));
       setTotalRead((n) => n + (updated.isRead ? 1 : -1));
+      if (filter === 'all') {
+        setList((prev) =>
+          prev.map((f) => (f._id === fb._id ? { ...f, isRead: updated.isRead } : f)),
+        );
+      } else {
+        // Tab Chưa đọc / Đã đọc: mục không còn khớp → bỏ khỏi danh sách, tải lại để lấp trang
+        setList((prev) => prev.filter((f) => f._id !== fb._id));
+        load();
+      }
     } catch {
       toast.error('Cập nhật thất bại.');
     }
