@@ -128,8 +128,33 @@ const TransactionFormModal = ({
       onOpenChange={onOpenChange}
       title={editing ? 'Sửa giao dịch' : 'Thêm giao dịch'}
       size="lg"
+      footer={
+        <>
+          {editing && onDelete && !locked && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="mr-auto px-2 text-red-600 hover:bg-red-500/10 hover:text-red-600"
+              onClick={() => onDelete(editing)}
+            >
+              <Trash2 /> Xoá
+            </Button>
+          )}
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Huỷ
+          </Button>
+          <Button
+            type="submit"
+            form="transactionformmodal-form"
+            variant="gradient"
+            disabled={isSubmitting}
+          >
+            Lưu
+          </Button>
+        </>
+      }
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+      <form id="transactionformmodal-form" onSubmit={handleSubmit(onSubmit)} className="space-y-3">
         {locked && (
           <p className="flex items-start gap-2 rounded-md bg-emerald-600/[0.08] px-3 py-2.5 text-sm text-emerald-900 dark:text-emerald-200">
             <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -312,24 +337,6 @@ const TransactionFormModal = ({
               />
             </div>
           )}
-        </div>
-        <div className="flex justify-end gap-2 pt-2">
-          {editing && onDelete && !locked && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="mr-auto px-2 text-red-600 hover:bg-red-500/10 hover:text-red-600"
-              onClick={() => onDelete(editing)}
-            >
-              <Trash2 /> Xoá
-            </Button>
-          )}
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Huỷ
-          </Button>
-          <Button type="submit" variant="gradient" disabled={isSubmitting}>
-            Lưu
-          </Button>
         </div>
       </form>
     </Modal>

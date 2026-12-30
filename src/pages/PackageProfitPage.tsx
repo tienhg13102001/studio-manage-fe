@@ -46,11 +46,7 @@ import {
   Combobox,
   ConfirmDialog,
   CurrencyInput,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  Modal,
   Input,
   PageHeader,
   Spinner,
@@ -1120,22 +1116,13 @@ const PackageProfitPage = () => {
         </div>
       </div>
 
-      <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
-        <DialogContent aria-describedby={undefined} className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{active ? 'Lưu kịch bản' : 'Lưu kịch bản mới'}</DialogTitle>
-          </DialogHeader>
-          <Field label="Tên kịch bản" htmlFor="pp-name">
-            <Input
-              id="pp-name"
-              autoFocus
-              value={name}
-              placeholder="VD: 12A7 · Gói Tiêu chuẩn"
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !saving && save(false)}
-            />
-          </Field>
-          <DialogFooter className="gap-2">
+      <Modal
+        open={saveOpen}
+        onOpenChange={setSaveOpen}
+        title={active ? 'Lưu kịch bản' : 'Lưu kịch bản mới'}
+        size="sm"
+        footer={
+          <>
             {active && (
               <Button variant="outline" disabled={saving} onClick={() => save(true)}>
                 Lưu thành bản mới
@@ -1145,9 +1132,20 @@ const PackageProfitPage = () => {
               {saving ? <Spinner size="sm" /> : <Save />}
               {active ? 'Cập nhật' : 'Lưu'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <Field label="Tên kịch bản" htmlFor="pp-name">
+          <Input
+            id="pp-name"
+            autoFocus
+            value={name}
+            placeholder="VD: 12A7 · Gói Tiêu chuẩn"
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && !saving && save(false)}
+          />
+        </Field>
+      </Modal>
 
       <ConfirmDialog
         open={!!confirmId}

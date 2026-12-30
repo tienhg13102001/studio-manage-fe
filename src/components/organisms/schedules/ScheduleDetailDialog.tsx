@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import { modalSheetClass } from '@/components/ui/modal';
 import { getSchoolName, type ScheduleResponse } from '../../../types';
 import { neededVideoCount } from '../../../utils/crewCount';
 import { formatCurrency, formatDate } from '../../../utils/format';
@@ -117,7 +118,12 @@ const ScheduleDetailDialog = ({
   onDelete,
 }: ScheduleDetailDialogProps) => (
   <Dialog open={!!detail} onOpenChange={(o) => !o && onClose()}>
-    <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]">
+    <DialogContent
+      className={cn(
+        'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]',
+        modalSheetClass,
+      )}
+    >
       {detail &&
         (() => {
           const customer = detail.customer;
@@ -331,7 +337,7 @@ const ScheduleDetailDialog = ({
                 )}
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-5 py-3.5 sm:px-6">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-5 py-3.5 sm:px-6 max-sm:pb-[max(14px,env(safe-area-inset-bottom))]">
                 <Button
                   variant="ghost"
                   className="px-2 text-red-600 hover:bg-red-500/10 hover:text-red-600"

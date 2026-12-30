@@ -165,9 +165,21 @@ const CustomerFormDialog = ({
       headerClassName="max-md:hidden"
       contentClassName={sheetCls}
       mobileSheet={false}
-      className="max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col"
+      className="max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col max-md:overflow-hidden max-md:p-0"
+      footerClassName="max-md:hidden"
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Huỷ
+          </Button>
+          <Button type="submit" form="customer-form" variant="gradient" disabled={isSubmitting}>
+            Lưu
+          </Button>
+        </>
+      }
     >
       <form
+        id="customer-form"
         onSubmit={handleSubmit(onSubmit)}
         className="flex flex-col max-md:min-h-0 max-md:flex-1 md:gap-3"
       >
@@ -441,16 +453,6 @@ const CustomerFormDialog = ({
               </div>
             )}
           </div>
-        </div>
-
-        {/* Desktop actions */}
-        <div className="hidden justify-end gap-2 pt-2 md:flex">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Huỷ
-          </Button>
-          <Button type="submit" variant="gradient" disabled={isSubmitting}>
-            Lưu
-          </Button>
         </div>
 
         {/* Mobile bottom bar */}

@@ -323,8 +323,18 @@ const PackagesPage = () => {
         open={modalOpen}
         onOpenChange={setModalOpen}
         title={editing ? 'Sửa gói chụp' : 'Thêm gói chụp'}
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+              Huỷ
+            </Button>
+            <Button type="submit" form="packagespage-form" disabled={isSubmitting}>
+              Lưu
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+        <form id="packagespage-form" onSubmit={handleSubmit(onSubmit)} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Tên gói" required htmlFor="pkgName" className="sm:col-span-2">
               <Input
@@ -494,14 +504,6 @@ const PackagesPage = () => {
                 )}
               />
             </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Huỷ
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              Lưu
-            </Button>
           </div>
         </form>
       </Modal>

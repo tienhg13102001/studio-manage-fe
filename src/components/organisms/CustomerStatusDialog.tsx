@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils';
+import { modalSheetClass } from '@/components/ui/modal';
 import { useEffect, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
@@ -168,7 +170,12 @@ const CustomerStatusDialog = ({
 
   return (
     <Dialog open={!!target} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]">
+      <DialogContent
+        className={cn(
+          'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]',
+          modalSheetClass,
+        )}
+      >
         <div className="shrink-0 border-b px-5 py-4 pr-12 sm:px-6">
           <DialogTitle>{isLost ? 'Đánh dấu không chốt' : 'Chuyển trạng thái'}</DialogTitle>
           <DialogDescription asChild>
@@ -425,7 +432,7 @@ const CustomerStatusDialog = ({
               </FormField>
             </div>
 
-            <div className="flex shrink-0 justify-end gap-2 border-t bg-muted/40 px-5 py-3.5 sm:px-6">
+            <div className="flex shrink-0 justify-end gap-2 border-t bg-muted/40 px-5 py-3.5 sm:px-6 max-sm:pb-[max(14px,env(safe-area-inset-bottom))]">
               <Button type="button" variant="outline" onClick={onClose}>
                 Huỷ
               </Button>

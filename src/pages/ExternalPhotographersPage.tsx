@@ -347,8 +347,27 @@ const ExternalPhotographersPage = () => {
         title={editing ? `Sửa ${editing.name}` : 'Thêm thợ ngoài'}
         description="Thợ ngoài không đăng nhập được; chỉ dùng để phân công và tính chi phí."
         size="sm"
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Huỷ
+            </Button>
+            <Button
+              type="submit"
+              form="externalphotographerspage-form"
+              disabled={isSubmitting || (!!editing && !isDirty)}
+            >
+              {editing ? 'Lưu thay đổi' : 'Thêm thợ'}
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={handleSubmit(save)} className="space-y-4" noValidate>
+        <form
+          id="externalphotographerspage-form"
+          onSubmit={handleSubmit(save)}
+          className="space-y-4"
+          noValidate
+        >
           <FormField label="Họ tên" required error={errors.name?.message} htmlFor="external-name">
             <Input
               id="external-name"
@@ -407,14 +426,6 @@ const ExternalPhotographersPage = () => {
               </span>
             </span>
           </label>
-          <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Huỷ
-            </Button>
-            <Button type="submit" disabled={isSubmitting || (!!editing && !isDirty)}>
-              {editing ? 'Lưu thay đổi' : 'Thêm thợ'}
-            </Button>
-          </div>
         </form>
       </Modal>
     </div>

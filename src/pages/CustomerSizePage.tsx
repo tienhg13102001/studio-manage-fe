@@ -1135,6 +1135,31 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
         }}
         title={`Xem trước dữ liệu import — ${importRows.filter((r) => !r.error).length} học sinh`}
         size="lg"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setImportModalOpen(false);
+                setImportRows([]);
+              }}
+              disabled={importing}
+            >
+              Huỷ
+            </Button>
+            <Button
+              type="button"
+              variant="gradient"
+              onClick={handleConfirmImport}
+              disabled={importing || importRows.filter((r) => !r.error).length === 0}
+            >
+              {importing
+                ? 'Đang import…'
+                : `Import ${importRows.filter((r) => !r.error).length} học sinh`}
+            </Button>
+          </>
+        }
       >
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
@@ -1234,29 +1259,6 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
               </div>
             </div>
           )}
-          <div className="flex justify-end gap-2 pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setImportModalOpen(false);
-                setImportRows([]);
-              }}
-              disabled={importing}
-            >
-              Huỷ
-            </Button>
-            <Button
-              type="button"
-              variant="gradient"
-              onClick={handleConfirmImport}
-              disabled={importing || importRows.filter((r) => !r.error).length === 0}
-            >
-              {importing
-                ? 'Đang import…'
-                : `Import ${importRows.filter((r) => !r.error).length} học sinh`}
-            </Button>
-          </div>
         </div>
       </Modal>
 
@@ -1264,8 +1266,23 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
         open={modalOpen}
         onOpenChange={setModalOpen}
         title={editing ? 'Sửa học sinh' : 'Thêm học sinh'}
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+              Huỷ
+            </Button>
+            <Button
+              type="submit"
+              form="customersizepage-form"
+              variant="gradient"
+              disabled={isSubmitting}
+            >
+              Lưu
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+        <form id="customersizepage-form" onSubmit={handleSubmit(onSubmit)} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Họ tên" required htmlFor="stuName" className="sm:col-span-2">
               <Input id="stuName" {...register('name', { required: true })} />
@@ -1352,14 +1369,6 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
             <FormField label="Ghi chú" htmlFor="notes" className="sm:col-span-2">
               <Textarea id="notes" rows={2} {...register('notes')} />
             </FormField>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Huỷ
-            </Button>
-            <Button type="submit" variant="gradient" disabled={isSubmitting}>
-              Lưu
-            </Button>
           </div>
         </form>
       </Modal>

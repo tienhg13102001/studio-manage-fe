@@ -83,10 +83,6 @@ import {
   CardContent,
   ConfirmDialog,
   DataTable,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -100,6 +96,7 @@ import {
   Spinner,
   StatCard,
   Textarea,
+  Modal,
 } from '@/components/ui';
 import type { Column } from '@/components/ui';
 import { ContractDialog, CustomerStatusDialog } from '../components/organisms';
@@ -1657,37 +1654,34 @@ const CustomerDetailPage = () => {
         }}
       />
 
-      <Dialog
+      <Modal
         open={noteOpen}
         onOpenChange={(o) => {
           if (!o) setNoteOpen(false);
         }}
-      >
-        <DialogContent className="sm:max-w-[520px]">
-          <div>
-            <DialogTitle>Thêm ghi chú</DialogTitle>
-            <DialogDescription className="mt-1">
-              Lớp {customer.className}
-              {getSchoolName(customer) ? ` — ${getSchoolName(customer)}` : ''}
-            </DialogDescription>
-          </div>
-          <Textarea
-            rows={4}
-            autoFocus
-            placeholder="Nội dung trao đổi, lưu ý…"
-            value={noteText}
-            onChange={(e) => setNoteText(e.target.value)}
-          />
-          <div className="flex justify-end gap-2">
+        title="Thêm ghi chú"
+        description={`Lớp ${customer.className}${getSchoolName(customer) ? ` — ${getSchoolName(customer)}` : ''}`}
+        size="sm"
+        contentClassName="sm:max-w-[520px]"
+        footer={
+          <>
             <Button type="button" variant="outline" onClick={() => setNoteOpen(false)}>
               Huỷ
             </Button>
             <Button type="button" onClick={submitNote} disabled={noteSaving || !noteText.trim()}>
               {noteSaving ? 'Đang lưu...' : 'Lưu ghi chú'}
             </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <Textarea
+          rows={4}
+          autoFocus
+          placeholder="Nội dung trao đổi, lưu ý…"
+          value={noteText}
+          onChange={(e) => setNoteText(e.target.value)}
+        />
+      </Modal>
     </div>
   );
 };

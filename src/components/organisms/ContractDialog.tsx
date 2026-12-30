@@ -37,6 +37,7 @@ import {
   Textarea,
 } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import { modalSheetClass } from '@/components/ui/modal';
 import { customerService } from '../../services/customerService';
 import { scheduleService } from '../../services/scheduleService';
 import type { Customer, ExtraService, Package, ScheduleResponse } from '../../types';
@@ -921,7 +922,7 @@ const ContractForm = (props: ContractFormProps) => {
         </span>
       </div>
 
-      <div className="flex shrink-0 justify-end gap-2 border-t bg-muted/40 px-5 py-3.5 sm:px-6">
+      <div className="flex shrink-0 justify-end gap-2 border-t bg-muted/40 px-5 py-3.5 sm:px-6 max-sm:pb-[max(14px,env(safe-area-inset-bottom))]">
         <Button type="button" variant="outline" onClick={onClose}>
           {saved ? 'Đóng' : 'Huỷ'}
         </Button>
@@ -949,7 +950,12 @@ const ContractForm = (props: ContractFormProps) => {
  */
 const ContractDialog = ({ customer, ...rest }: ContractDialogProps) => (
   <Dialog open={!!customer} onOpenChange={(o) => !o && rest.onClose()}>
-    <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[760px]">
+    <DialogContent
+      className={cn(
+        'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[760px]',
+        modalSheetClass,
+      )}
+    >
       <div className="flex shrink-0 items-center gap-3 border-b px-5 py-4 pr-12 sm:px-6">
         <IconTile className="h-10 w-10 rounded-md bg-primary-100 text-primary-700 dark:bg-primary/15 dark:text-primary">
           <FilePen />

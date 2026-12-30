@@ -201,8 +201,18 @@ const CategoriesPage = () => {
         onOpenChange={setModalOpen}
         title={editing ? 'Sửa danh mục' : 'Thêm danh mục'}
         size="sm"
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+              Huỷ
+            </Button>
+            <Button type="submit" form="categoriespage-form" disabled={isSubmitting}>
+              {editing ? 'Lưu thay đổi' : 'Thêm danh mục'}
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+        <form id="categoriespage-form" onSubmit={handleSubmit(onSubmit)} className="space-y-3">
           <FormField label="Tên danh mục" required htmlFor="name" error={errors.name?.message}>
             <Input
               id="name"
@@ -231,14 +241,6 @@ const CategoriesPage = () => {
               )}
             />
           </FormField>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Huỷ
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {editing ? 'Lưu thay đổi' : 'Thêm danh mục'}
-            </Button>
-          </div>
         </form>
       </Modal>
 

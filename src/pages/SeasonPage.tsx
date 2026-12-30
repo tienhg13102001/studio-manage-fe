@@ -367,8 +367,18 @@ const SeasonPage = () => {
         open={modalOpen}
         onOpenChange={setModalOpen}
         title={editing ? 'Chỉnh sửa mùa chụp' : 'Thêm mùa chụp mới'}
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+              Huỷ
+            </Button>
+            <Button type="submit" form="seasonpage-form" disabled={isSubmitting}>
+              {editing ? 'Lưu thay đổi' : 'Thêm mùa'}
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form id="seasonpage-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <FormField label="Tên mùa" error={errors.name?.message}>
             <Input
               placeholder="VD: Mùa hè 2025"
@@ -405,15 +415,6 @@ const SeasonPage = () => {
                 )}
               />
             </FormField>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Huỷ
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {editing ? 'Lưu thay đổi' : 'Thêm mùa'}
-            </Button>
           </div>
         </form>
       </Modal>
