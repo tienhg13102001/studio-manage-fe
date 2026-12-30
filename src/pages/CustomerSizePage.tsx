@@ -589,7 +589,6 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
       {!embedded && (
         <PageHeader
           title="Thông tin học sinh"
-          description="Số đo và trang phục của từng học sinh. Mở từ trang chi tiết lớp để khỏi chọn lại lớp."
           className="max-md:[&>div:last-child]:self-stretch"
           action={excelActions}
         />
@@ -639,7 +638,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
             )}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-1 sm:ml-auto max-md:w-full max-md:flex-col max-md:items-stretch max-md:gap-1.5 max-md:border-t max-md:pt-2.5">
+        <div className="flex flex-wrap items-center gap-1 sm:ml-auto max-md:grid max-md:w-full max-md:grid-cols-2 max-md:gap-1.5 max-md:border-t max-md:pt-2.5">
           <Button
             variant="ghost"
             className="max-md:bg-muted max-md:font-semibold md:px-2.5"
@@ -653,11 +652,14 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
               <Link2 className="text-muted-foreground" />
             )}
             {copied ? (
-              'Đã copy link nhập liệu!'
+              <>
+                <span className="max-md:hidden">Đã copy link nhập liệu!</span>
+                <span className="md:hidden">Đã copy link</span>
+              </>
             ) : (
               <>
-                <span className="md:max-2xl:hidden">Copy link nhập liệu</span>
-                <span className="hidden md:max-2xl:inline">Link nhập liệu</span>
+                <span className="max-md:hidden md:max-2xl:hidden">Copy link nhập liệu</span>
+                <span className="md:max-2xl:inline 2xl:hidden">Link nhập liệu</span>
               </>
             )}
           </Button>
@@ -674,11 +676,14 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
               <Box className="text-muted-foreground" />
             )}
             {copiedInfo ? (
-              'Đã copy thông tin gửi đồ!'
+              <>
+                <span className="max-md:hidden">Đã copy thông tin gửi đồ!</span>
+                <span className="md:hidden">Đã copy</span>
+              </>
             ) : (
               <>
-                <span className="md:max-2xl:hidden">Copy thông tin gửi đồ</span>
-                <span className="hidden md:max-2xl:inline">Thông tin gửi đồ</span>
+                <span className="max-md:hidden md:max-2xl:hidden">Copy thông tin gửi đồ</span>
+                <span className="md:max-2xl:inline 2xl:hidden">Thông tin gửi đồ</span>
               </>
             )}
           </Button>

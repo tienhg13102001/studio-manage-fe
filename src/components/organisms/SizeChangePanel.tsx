@@ -185,18 +185,19 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
             </>
           )}
         </div>
-        <div className="flex items-center gap-1.5 sm:ml-auto md:shrink-0 max-md:w-full max-md:flex-col max-md:items-stretch">
+        <div className="flex items-center gap-1.5 sm:ml-auto md:shrink-0 max-md:w-full">
           <button
             type="button"
             role="switch"
             aria-checked={!locked}
             disabled={savingLock || loading || error}
             onClick={toggleLock}
-            className="inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted disabled:opacity-50 max-md:h-9 max-md:justify-between max-md:bg-muted"
+            className="inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted disabled:opacity-50 max-md:h-9 max-md:shrink-0 max-md:gap-1.5 max-md:bg-muted max-md:px-2 max-md:text-[13px]"
           >
             <span className="inline-flex items-center gap-1.5">
               {locked && <Lock className="h-3.5 w-3.5" />}
-              {locked ? 'Đã khoá link' : 'Đang nhận yêu cầu'}
+              <span className="max-md:hidden">{locked ? 'Đã khoá link' : 'Đang nhận yêu cầu'}</span>
+              <span className="md:hidden">{locked ? 'Đã khoá' : 'Đang mở'}</span>
             </span>
             <span
               className={cn(
@@ -212,21 +213,19 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
               />
             </span>
           </button>
-          <div
-            className={cn(
-              'flex gap-1.5',
-              hasRequests ? 'max-md:grid max-md:grid-cols-2' : 'max-md:flex-col',
-            )}
-          >
+          <div className="flex gap-1.5 max-md:min-w-0 max-md:flex-1">
             <Button
               variant="ghost"
               size="sm"
               onClick={handleCopyLink}
               title={linkUrl}
-              className="max-md:h-9"
+              className="max-md:h-9 max-md:flex-1 max-md:px-2 max-md:text-[13px]"
             >
               {copiedLink ? <ClipboardCheck className="text-emerald-500" /> : <Link2 />}
-              {copiedLink ? 'Đã copy link!' : 'Copy link đổi size'}
+              <span className="max-md:hidden">
+                {copiedLink ? 'Đã copy link!' : 'Copy link đổi size'}
+              </span>
+              <span className="md:hidden">{copiedLink ? 'Đã copy' : 'Link'}</span>
             </Button>
             {hasRequests && (
               <Button
@@ -235,12 +234,13 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
                 aria-expanded={expanded}
                 aria-controls={listId}
                 onClick={() => setExpanded((v) => !v)}
-                className="max-md:h-9"
+                aria-label={expanded ? 'Ẩn danh sách' : 'Xem danh sách'}
+                className="max-md:order-last max-md:h-9 max-md:w-9 max-md:shrink-0 max-md:px-0"
               >
                 <ChevronDown
                   className={cn('transition-transform duration-200', expanded && 'rotate-180')}
                 />
-                {expanded ? 'Ẩn danh sách' : 'Xem danh sách'}
+                <span className="max-md:hidden">{expanded ? 'Ẩn danh sách' : 'Xem danh sách'}</span>
               </Button>
             )}
             <Button
@@ -248,10 +248,13 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
               size="sm"
               onClick={handleCopy}
               disabled={!hasRequests}
-              className="max-md:h-9 max-md:last:odd:col-span-2"
+              className="max-md:h-9 max-md:flex-1 max-md:px-2 max-md:text-[13px]"
             >
               {copied ? <ClipboardCheck className="text-emerald-500" /> : <Copy />}
-              {copied ? 'Đã copy!' : 'Copy danh sách đổi size'}
+              <span className="max-md:hidden">
+                {copied ? 'Đã copy!' : 'Copy danh sách đổi size'}
+              </span>
+              <span className="md:hidden">{copied ? 'Đã copy' : 'Copy DS'}</span>
             </Button>
           </div>
         </div>
