@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import ExcelJS from 'exceljs';
-import { formatDate } from '../utils/format';
+import { classShootOption, formatDate } from '../utils/format';
 import {
   AlertTriangle,
   Box,
@@ -616,11 +616,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
               <School className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Combobox
                 className="pl-9 max-md:h-[42px] max-md:bg-muted max-md:font-semibold"
-                options={customers.map((c) => ({
-                  value: c._id,
-                  label: `${c.className}${getSchoolName(c) ? ` · ${getSchoolName(c)}` : ''}`,
-                  meta: c.shootDate ? formatDate(c.shootDate) : 'Chưa có lịch',
-                }))}
+                options={customers.map((c) => classShootOption(c, ' · '))}
                 value={selectedCustomer?._id ?? ''}
                 onChange={(v) => setSelectedCustomer(customers.find((c) => c._id === v) ?? null)}
                 placeholder="-- Chọn lớp --"

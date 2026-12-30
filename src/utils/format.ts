@@ -44,6 +44,25 @@ export const classLabel = (
   return school ? `${className}${sep}${school}` : className;
 };
 
+/** Ngày chụp đã qua (trước hôm nay) → lớp đã chụp xong. */
+export const isShootDone = (shootDate?: string | null): boolean => {
+  if (!shootDate) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return new Date(shootDate).getTime() < today.getTime();
+};
+
+/** Option chọn lớp: tên lớp – trường, ngày chụp, nhãn "Đã chụp" (cần `shootDate` từ API). */
+export const classShootOption = (
+  c: Pick<Customer, '_id' | 'schoolId' | 'shootDate'> & { className?: string },
+  sep?: string,
+) => ({
+  value: c._id,
+  label: classLabel(c, sep),
+  meta: c.shootDate ? formatDate(c.shootDate) : 'Chưa có lịch',
+  tag: isShootDone(c.shootDate) ? 'Đã chụp' : undefined,
+});
+
 /** Tỉ lệ 0..1 → "42%" (làm tròn, tối đa 1 chữ số thập phân dưới 10%). */
 export const formatPercent = (ratio: number): string => {
   const pct = ratio * 100;

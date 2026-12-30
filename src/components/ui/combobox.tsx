@@ -16,7 +16,15 @@ export interface ComboboxOption {
   value: string;
   label: string;
   meta?: string;
+  /** Nhãn nhỏ màu xanh trước `meta`, vd. "Đã chụp". */
+  tag?: string;
 }
+
+const OptionTag = ({ children }: { children: string }) => (
+  <span className="ml-2 shrink-0 rounded-full bg-emerald-600/[0.12] px-1.5 py-px text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+    {children}
+  </span>
+);
 
 interface ComboboxProps {
   options: ComboboxOption[];
@@ -61,6 +69,7 @@ export const Combobox = ({
           >
             {selected?.label ?? placeholder}
           </span>
+          {selected?.tag && <OptionTag>{selected.tag}</OptionTag>}
           {selected?.meta && (
             <span className="ml-2 shrink-0 text-xs font-normal tabular text-muted-foreground">
               {selected.meta}
@@ -82,7 +91,7 @@ export const Combobox = ({
               {options.map((opt) => (
                 <CommandItem
                   key={opt.value}
-                  value={opt.meta ? `${opt.label} ${opt.meta}` : opt.label}
+                  value={[opt.label, opt.tag, opt.meta].filter(Boolean).join(' ')}
                   onSelect={() => {
                     onChange?.(opt.value);
                     setOpen(false);
@@ -95,8 +104,9 @@ export const Combobox = ({
                     )}
                   />
                   <span className="min-w-0 flex-1 truncate">{opt.label}</span>
+                  {opt.tag && <OptionTag>{opt.tag}</OptionTag>}
                   {opt.meta && (
-                    <span className="ml-auto shrink-0 text-xs tabular text-muted-foreground">
+                    <span className="ml-2 shrink-0 text-xs tabular text-muted-foreground">
                       {opt.meta}
                     </span>
                   )}

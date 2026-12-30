@@ -195,7 +195,12 @@ const FinancePage = () => {
 
   useEffect(() => {
     dispatch(
-      fetchCustomers(selectedSeasonId ? { limit: 200, season: selectedSeasonId } : { limit: 200 }),
+      fetchCustomers({
+        limit: 200,
+        // Chọn lớp trong form: sắp theo ngày chụp gần nhất, kèm ngày + nhãn "Đã chụp"
+        sort: 'nearestShoot',
+        ...(selectedSeasonId ? { season: selectedSeasonId } : {}),
+      }),
     );
     dispatch(fetchCategories());
     if (privileged) dispatch(fetchUsers());

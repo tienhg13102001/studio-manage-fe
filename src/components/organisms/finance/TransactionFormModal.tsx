@@ -27,7 +27,7 @@ import type {
   TransactionResponse,
   User,
 } from '../../../types';
-import { classLabel } from '../../../utils/format';
+import { classShootOption } from '../../../utils/format';
 
 interface TransactionFormModalProps {
   open: boolean;
@@ -230,10 +230,7 @@ const TransactionFormModal = ({
                     : ((field.value as string | undefined) ?? '');
                 return (
                   <Combobox
-                    options={customers.map((c) => ({
-                      value: c._id,
-                      label: classLabel(c),
-                    }))}
+                    options={customers.map((c) => classShootOption(c))}
                     value={value}
                     onChange={(v) => field.onChange(v || undefined)}
                     placeholder="-- Không có lớp --"
