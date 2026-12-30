@@ -32,6 +32,8 @@ interface ModalProps {
   /** Class bổ sung cho dải footer (vd. `max-md:hidden` khi mobile có thanh nút riêng) */
   footerClassName?: string;
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  /** id của ô nhận focus khi mở (mặc định Radix focus nút đóng) */
+  initialFocus?: string;
 }
 
 const sizeClass: Record<NonNullable<ModalProps['size']>, string> = {
@@ -68,6 +70,7 @@ export const Modal = ({
   footer,
   footerClassName,
   onEscapeKeyDown,
+  initialFocus,
 }: ModalProps) => {
   const sheetTitle = mobileTitle ?? title;
   const sheetDescription = mobileDescription !== undefined ? mobileDescription : description;
@@ -76,6 +79,17 @@ export const Modal = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         onEscapeKeyDown={onEscapeKeyDown}
+        onOpenAutoFocus={
+          initialFocus
+            ? (e) => {
+                const el = document.getElementById(initialFocus);
+                if (el) {
+                  e.preventDefault();
+                  el.focus();
+                }
+              }
+            : undefined
+        }
         aria-describedby={undefined}
         className={cn(
           sizeClass[size],

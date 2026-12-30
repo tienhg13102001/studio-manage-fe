@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'react-toastify';
 import {
   ArrowRight,
-  ChevronDown,
   ClipboardCheck,
   Copy,
   Link2,
@@ -12,65 +11,42 @@ import {
   Shirt,
   Trash2,
 } from 'lucide-react';
-import { Badge, Button } from '@/components/ui';
+import { Button, RowActions } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { sizeChangeService, type SizeChangeRequest } from '../../services/sizeChangeService';
+import type { SizeChangesState } from '../../hooks/useSizeChanges';
 import SizeChangeEditDialog from './SizeChangeEditDialog';
 
 interface SizeChangePanelProps {
   customerId: string;
   /** "12 Lý · THPT Chuyên Hà Giang" — dòng đầu của text gửi bên đồ. */
   classLine: string;
-  /** Đổi giá trị (vd. danh sách học sinh vừa tải lại) → tải lại yêu cầu. */
-  refreshKey?: unknown;
+  /** Dữ liệu từ `useSizeChanges` (trang cha dùng chung cho nhãn trên danh sách học sinh). */
+  state: SizeChangesState;
 }
 
 const getApiErrorMessage = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback;
 
-/** Yêu cầu đổi size học sinh gửi qua link `/doi-size/:customer`: xem, copy gửi bên đồ, khoá link. */
-const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelProps) => {
-  const [requests, setRequests] = useState<SizeChangeRequest[]>([]);
-  const [locked, setLocked] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+/**
+ * Tab "Đổi size": yêu cầu học sinh gửi qua link `/doi-size/:customer` sau buổi thử đồ.
+ * Gửi lớp = link đổi size; gửi bên đồ = danh sách đổi size. Khoá link khi đã chốt.
+ */
+const SizeChangePanel = ({ customerId, classLine, state }: SizeChangePanelProps) => {
+  const { requests, setRequests, locked, setLocked, loading, error, load, byStudent } = state;
   const [savingLock, setSavingLock] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-  const listId = useId();
   /** Đang hỏi xoá: 1 học sinh, hoặc `'all'` = cả lớp */
   const [confirmTarget, setConfirmTarget] = useState<SizeChangeRequest['student'] | 'all' | null>(
     null,
   );
+  /** Đang hỏi xoá 1 món của 1 học sinh */
+  const [confirmOne, setConfirmOne] = useState<SizeChangeRequest | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState<SizeChangeRequest | null>(null);
-
-  const load = useCallback(() => {
-    setError(false);
-    return sizeChangeService
-      .getForCustomer(customerId)
-      .then((d) => {
-        setRequests(d.requests);
-        setLocked(d.locked);
-      })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  }, [customerId]);
-
-  useEffect(() => {
-    setLoading(true);
-    load();
-  }, [load, refreshKey]);
-
-  // Học sinh gửi trong lúc nhân viên đang mở trang → quay lại tab là thấy ngay
-  useEffect(() => {
-    const onFocus = () => load();
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
-  }, [load]);
 
   const toggleLock = async () => {
     setSavingLock(true);
@@ -105,6 +81,21 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
     }
   };
 
+  const handleDeleteOne = async () => {
+    if (!confirmOne) return;
+    setDeleting(true);
+    try {
+      await sizeChangeService.removeOne(customerId, confirmOne._id);
+      setRequests((prev) => prev.filter((r) => r._id !== confirmOne._id));
+      toast.success(`Đã xoá ${confirmOne.costume.name} của ${confirmOne.student.name}`);
+      setConfirmOne(null);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Không xoá được yêu cầu đổi size'));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const confirmCount =
     confirmTarget === 'all'
       ? requests.length
@@ -131,211 +122,217 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
     });
   };
 
+  const groups = [...byStudent.values()];
   const hasRequests = !loading && !error && requests.length > 0;
 
-  // 1 học sinh đổi nhiều món → gộp 1 dòng (requests đã sắp theo tên học sinh)
-  const byStudent = useMemo(() => {
-    const groups = new Map<
-      string,
-      { student: SizeChangeRequest['student']; items: SizeChangeRequest[] }
-    >();
-    for (const r of requests) {
-      const g = groups.get(r.student._id);
-      if (g) g.items.push(r);
-      else groups.set(r.student._id, { student: r.student, items: [r] });
-    }
-    return [...groups.values()];
-  }, [requests]);
-
   return (
-    <section className="mb-4 rounded-lg border bg-card max-md:mb-3.5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-2 md:flex-nowrap md:px-5">
-        <div className="flex min-w-0 items-center gap-2 md:flex-1">
+    <section aria-labelledby="size-change-title" className="space-y-3">
+      <h2 id="size-change-title" className="sr-only">
+        Yêu cầu đổi size
+      </h2>
+
+      {/* Link: gửi lớp / gửi bên đồ / khoá */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-lg border bg-card p-3.5 md:flex-nowrap md:px-5">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!locked}
+          disabled={savingLock || loading || error}
+          onClick={toggleLock}
+          className="flex min-w-0 items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 max-md:w-full max-md:bg-muted max-md:px-3 max-md:py-2 md:mr-auto"
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors',
+              locked ? 'bg-muted-foreground/30' : 'bg-emerald-600',
+            )}
+          >
+            <span
+              className={cn(
+                'absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all',
+                locked ? 'left-0.5' : 'left-[18px]',
+              )}
+            />
+          </span>
+          <span className="min-w-0">
+            <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+              {locked && <Lock className="h-3.5 w-3.5" />}
+              {locked ? 'Đã khoá link đổi size' : 'Đang nhận yêu cầu đổi size'}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {locked
+                ? 'Học sinh không gửi thêm được. Bật lại nếu cần sửa.'
+                : 'Học sinh gửi qua link. Khoá khi đã chốt với bên đồ.'}
+            </span>
+          </span>
+        </button>
+        <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:shrink-0">
+          <Button
+            variant="outline"
+            onClick={handleCopyLink}
+            title={`Gửi cho lớp: ${linkUrl}`}
+            aria-label="Copy link đổi size gửi cho lớp"
+            className="max-md:h-10 max-md:px-2"
+          >
+            {copiedLink ? <ClipboardCheck className="text-emerald-600" /> : <Link2 />}
+            {copiedLink ? 'Đã copy link' : 'Copy link đổi size'}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleCopy}
+            disabled={!hasRequests}
+            title="Gửi bên đồ: danh sách học sinh, món, size cũ → size mới"
+            aria-label="Copy danh sách đổi size gửi bên đồ"
+            className="max-md:h-10 max-md:px-2"
+          >
+            {copied ? <ClipboardCheck className="text-emerald-600" /> : <Copy />}
+            {copied ? (
+              'Đã copy'
+            ) : (
+              <>
+                <span className="md:hidden">Copy danh sách</span>
+                <span className="max-md:hidden">Copy danh sách đổi size</span>
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {copiedLink ? 'Đã copy link đổi size' : copied ? 'Đã copy danh sách đổi size' : ''}
+      </p>
+
+      {/* Danh sách yêu cầu */}
+      <div className="rounded-lg border bg-card">
+        <div className="flex min-h-11 items-center gap-2 border-b px-3.5 py-2 md:px-5">
           <Shirt className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <h3 className="whitespace-nowrap font-display text-base font-bold text-foreground">
-            Yêu cầu đổi size
-          </h3>
           {loading ? (
-            <Skeleton className="h-5 w-7" />
+            <Skeleton className="h-4 w-40" />
           ) : error ? (
             <span className="inline-flex items-center gap-2 text-sm text-destructive">
-              Không tải được
+              Không tải được yêu cầu đổi size
               <Button variant="link" size="sm" className="h-auto px-0" onClick={() => load()}>
                 <RefreshCw />
                 Thử lại
               </Button>
             </span>
           ) : (
-            <>
-              <Badge
-                variant={requests.length > 0 ? 'warning' : 'neutral'}
-                className="shrink-0 tabular"
-                title={`${byStudent.length} học sinh · ${requests.length} món cần đổi`}
-              >
-                {byStudent.length}
-              </Badge>
-              {requests.length === 0 && (
-                <span
-                  className="truncate text-sm text-muted-foreground max-md:hidden"
-                  title="Chưa có học sinh nào gửi — gửi link cho lớp sau khi thử đồ"
-                >
-                  Chưa có học sinh nào gửi — gửi link cho lớp sau khi thử đồ
-                </span>
-              )}
-            </>
+            <span className="text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground tabular">{groups.length}</span> học
+              sinh · <span className="tabular">{requests.length}</span> món cần đổi
+            </span>
+          )}
+          {hasRequests && (
+            <RowActions
+              subject="yêu cầu đổi size của cả lớp"
+              className="-mr-2 ml-auto"
+              actions={[
+                {
+                  label: 'Xoá tất cả yêu cầu',
+                  icon: <Trash2 className="h-4 w-4" />,
+                  onSelect: () => setConfirmTarget('all'),
+                  destructive: true,
+                },
+              ]}
+            />
           )}
         </div>
-        <div className="flex items-center gap-1.5 sm:ml-auto md:shrink-0 max-md:w-full">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={!locked}
-            disabled={savingLock || loading || error}
-            onClick={toggleLock}
-            className="inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted disabled:opacity-50 max-md:h-9 max-md:shrink-0 max-md:gap-1.5 max-md:bg-muted max-md:px-2 max-md:text-[13px]"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              {locked && <Lock className="h-3.5 w-3.5" />}
-              <span className="max-md:hidden">{locked ? 'Đã khoá link' : 'Đang nhận yêu cầu'}</span>
-              <span className="md:hidden">{locked ? 'Đã khoá' : 'Đang mở'}</span>
-            </span>
-            <span
-              className={cn(
-                'relative inline-flex h-4 w-7 rounded-full transition-colors',
-                locked ? 'bg-muted-foreground/30' : 'bg-emerald-500',
-              )}
-            >
-              <span
-                className={cn(
-                  'absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all',
-                  locked ? 'left-0.5' : 'left-3.5',
-                )}
-              />
-            </span>
-          </button>
-          <div className="flex gap-1.5 max-md:min-w-0 max-md:flex-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleCopyLink}
-              title={linkUrl}
-              className="max-md:h-9 max-md:flex-1 max-md:px-2 max-md:text-[13px]"
-            >
-              {copiedLink ? <ClipboardCheck className="text-emerald-500" /> : <Link2 />}
-              <span className="max-md:hidden">
-                {copiedLink ? 'Đã copy link!' : 'Copy link đổi size'}
-              </span>
-              <span className="md:hidden">{copiedLink ? 'Đã copy' : 'Link'}</span>
-            </Button>
-            {hasRequests && (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-expanded={expanded}
-                aria-controls={listId}
-                onClick={() => setExpanded((v) => !v)}
-                aria-label={expanded ? 'Ẩn danh sách' : 'Xem danh sách'}
-                className="max-md:order-last max-md:h-9 max-md:w-9 max-md:shrink-0 max-md:px-0"
-              >
-                <ChevronDown
-                  className={cn('transition-transform duration-200', expanded && 'rotate-180')}
-                />
-                <span className="max-md:hidden">{expanded ? 'Ẩn danh sách' : 'Xem danh sách'}</span>
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCopy}
-              disabled={!hasRequests}
-              className="max-md:h-9 max-md:flex-1 max-md:px-2 max-md:text-[13px]"
-            >
-              {copied ? <ClipboardCheck className="text-emerald-500" /> : <Copy />}
-              <span className="max-md:hidden">
-                {copied ? 'Đã copy!' : 'Copy danh sách đổi size'}
-              </span>
-              <span className="md:hidden">{copied ? 'Đã copy' : 'Copy DS'}</span>
-            </Button>
-          </div>
-        </div>
-      </div>
 
-      {hasRequests && expanded && (
-        <ul id={listId} className="divide-y border-t md:max-h-72 md:overflow-y-auto">
-          {byStudent.map(({ student, items }) => {
-            const deleteButton = (className: string) => (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Xoá yêu cầu của ${student.name}`}
-                title={
-                  items.length > 1
-                    ? `Xoá cả ${items.length} yêu cầu của học sinh này`
-                    : 'Xoá yêu cầu của học sinh này'
-                }
-                onClick={() => setConfirmTarget(student)}
-                className={cn(
-                  'h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive',
-                  className,
-                )}
-              >
-                <Trash2 />
-              </Button>
-            );
-            return (
-              <li key={student._id} className="px-3.5 py-2.5 text-sm md:flex md:gap-3 md:px-5">
-                <div className="flex items-center gap-2 md:w-56 md:shrink-0 md:items-start">
-                  <span className="min-w-0 flex-1 truncate font-semibold text-foreground md:py-0.5">
-                    {student.name}
-                  </span>
-                  {deleteButton('-my-1 -mr-2 md:hidden')}
-                </div>
-                <ul className="mt-1.5 space-y-2 md:mt-0 md:min-w-0 md:flex-1 md:space-y-1.5">
-                  {items.map((r) => (
-                    <li key={r._id} className="flex items-start gap-2">
-                      <div className="min-w-0 flex-1 md:py-0.5">
-                        <p className="text-foreground">{r.costume.name}</p>
-                        {r.note && (
-                          <p className="text-[13px] leading-snug text-muted-foreground">{r.note}</p>
-                        )}
-                      </div>
-                      <span className="mt-px inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[13px] font-semibold tabular">
-                        <span className="text-muted-foreground">{r.currentSize}</span>
-                        <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-foreground">{r.newSize}</span>
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Sửa yêu cầu ${r.costume.name} của ${student.name}`}
-                        title="Sửa size / ghi chú"
-                        onClick={() => setEditing(r)}
-                        className="-my-1 -mr-2 h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground md:mr-0"
-                      >
-                        <Pencil />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-                {deleteButton('-my-1 -mr-2 hidden md:inline-flex')}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {hasRequests && expanded && (
-        <div className="flex justify-end border-t px-3.5 py-1.5 md:px-5">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setConfirmTarget('all')}
-            className="-mr-2.5 text-muted-foreground hover:text-destructive"
-          >
-            <Trash2 />
-            Xoá tất cả
-          </Button>
-        </div>
-      )}
+        {loading ? (
+          <div className="space-y-3 p-3.5 md:px-5">
+            {[0, 1].map((i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
+          </div>
+        ) : !error && requests.length === 0 ? (
+          <div className="px-4 py-10 text-center">
+            <p className="text-sm font-medium text-foreground">Chưa có học sinh nào gửi</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Sau buổi thử đồ, copy link đổi size gửi cho lớp.
+            </p>
+          </div>
+        ) : (
+          hasRequests && (
+            <ul className="divide-y">
+              {groups.map(({ student, items }) => (
+                <li key={student._id} className="px-3.5 py-2.5 text-sm md:flex md:gap-3 md:px-5">
+                  <div className="flex items-center gap-2 md:w-56 md:shrink-0 md:items-start">
+                    <span className="min-w-0 flex-1 truncate font-semibold text-foreground md:py-2">
+                      {student.name}
+                    </span>
+                    <RowActions
+                      subject={`yêu cầu đổi size của ${student.name}`}
+                      className={cn('-my-1 -mr-2 md:hidden', items.length < 2 && 'invisible')}
+                      actions={[
+                        {
+                          label: `Xoá cả ${items.length} món của ${student.name}`,
+                          icon: <Trash2 className="h-4 w-4" />,
+                          onSelect: () => setConfirmTarget(student),
+                          destructive: true,
+                        },
+                      ]}
+                    />
+                  </div>
+                  <ul className="mt-1 space-y-1 md:mt-0 md:min-w-0 md:flex-1">
+                    {items.map((r) => (
+                      <li key={r._id} className="flex items-center gap-2">
+                        <div className="min-w-0 flex-1 py-1">
+                          <p className="text-foreground">{r.costume.name}</p>
+                          {r.note && (
+                            <p className="text-[13px] leading-snug text-muted-foreground">
+                              {r.note}
+                            </p>
+                          )}
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[13px] font-semibold tabular">
+                          <span className="text-muted-foreground">{r.currentSize}</span>
+                          <ArrowRight
+                            className="h-3 w-3 text-muted-foreground"
+                            aria-label="đổi sang"
+                          />
+                          <span className="text-foreground">{r.newSize}</span>
+                        </span>
+                        <RowActions
+                          subject={`${r.costume.name} của ${student.name}`}
+                          className="-mr-2 md:mr-0"
+                          primary={{
+                            label: 'Sửa',
+                            icon: <Pencil className="h-4 w-4" />,
+                            onSelect: () => setEditing(r),
+                          }}
+                          actions={[
+                            {
+                              label: `Xoá ${r.costume.name}`,
+                              icon: <Trash2 className="h-4 w-4" />,
+                              onSelect: () => setConfirmOne(r),
+                              destructive: true,
+                            },
+                          ]}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                  <RowActions
+                    subject={`yêu cầu đổi size của ${student.name}`}
+                    className={cn(
+                      '-mr-2 hidden self-start md:flex',
+                      items.length < 2 && 'md:invisible',
+                    )}
+                    actions={[
+                      {
+                        label: `Xoá cả ${items.length} món của ${student.name}`,
+                        icon: <Trash2 className="h-4 w-4" />,
+                        onSelect: () => setConfirmTarget(student),
+                        destructive: true,
+                      },
+                    ]}
+                  />
+                </li>
+              ))}
+            </ul>
+          )
+        )}
+      </div>
 
       <SizeChangeEditDialog
         customerId={customerId}
@@ -354,6 +351,18 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
         }
         confirmLabel={deleting ? 'Đang xoá…' : 'Xoá'}
         onConfirm={handleDelete}
+      />
+      <ConfirmDialog
+        open={!!confirmOne}
+        onOpenChange={(o) => !o && !deleting && setConfirmOne(null)}
+        title="Xoá món đổi size?"
+        message={
+          confirmOne
+            ? `Xoá ${confirmOne.costume.name} (${confirmOne.currentSize} → ${confirmOne.newSize}) của ${confirmOne.student.name}. Các món khác giữ nguyên.`
+            : ''
+        }
+        confirmLabel={deleting ? 'Đang xoá…' : 'Xoá'}
+        onConfirm={handleDeleteOne}
       />
     </section>
   );

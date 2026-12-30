@@ -55,6 +55,11 @@ export const sizeChangeService = {
         ApiResponse<{ deleted: number }>
       >(`/customers/${customer}/size-changes${student ? `/students/${student}` : ''}`)
       .then((r) => r.data.data),
+  /** Xoá 1 yêu cầu (1 món của 1 học sinh). */
+  removeOne: (customer: string, requestId: string) =>
+    api
+      .delete<ApiResponse<{ deleted: number }>>(`/customers/${customer}/size-changes/${requestId}`)
+      .then((r) => r.data.data),
   /** Nhân viên sửa 1 yêu cầu (size hiện tại, size đổi, ghi chú). */
   update: (
     customer: string,

@@ -12,11 +12,14 @@ import {
   Gift,
   GraduationCap,
   Link2,
+  MoreHorizontal,
   Pencil,
   Plus,
+  RefreshCw,
   Ruler,
   School,
   Search,
+  Shirt,
   StickyNote,
   Trash2,
   Upload,
@@ -48,11 +51,16 @@ import {
   Textarea,
   Combobox,
   RowActions,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
 } from '@/components/ui';
 import type { Column } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import SizeChangePanel from '../components/organisms/SizeChangePanel';
+import { useSizeChanges } from '../hooks/useSizeChanges';
 
 export const BOOKED_STATUSES = CUSTOMER_STATUS_ORDER.slice(
   CUSTOMER_STATUS_ORDER.indexOf('deposited'),
@@ -75,6 +83,12 @@ const foldDiacritics = (text: string) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd');
+
+/** Thiếu số đo hoặc chưa chọn trang phục → chưa đủ để gửi đồ. */
+const isIncomplete = (s: StudentResponse) =>
+  s.height == null || s.weight == null || !s.costumes?.length;
+
+type StudentFilter = 'all' | 'dup' | 'incomplete';
 
 const getInitials = (name: string) => {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -108,6 +122,9 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
   const [totalMale, setTotalMale] = useState(0);
   const [totalFemale, setTotalFemale] = useState(0);
   const [loadingStudents, setLoadingStudents] = useState(false);
+  const [studentsError, setStudentsError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [tab, setTab] = useState<'students' | 'sizes'>('students');
   const [copied, setCopied] = useState(false);
   const [copiedInfo, setCopiedInfo] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -117,7 +134,9 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState(0);
-  const [showDupOnly, setShowDupOnly] = useState(false);
+  const [filter, setFilter] = useState<StudentFilter>('all');
+  /** Bấm "Lưu & thêm tiếp": giữ form mở để nhập học sinh kế tiếp. */
+  const addAnotherRef = useRef(false);
   const [search, setSearch] = useState('');
   const importFileRef = useRef<HTMLInputElement>(null);
 
@@ -177,13 +196,21 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
       sort: 'nearestShoot',
     };
     if (selectedSeasonId) params.season = selectedSeasonId;
-    customerService.getAll(params).then((r) => setCustomers(r.data));
+    customerService
+      .getAll(params)
+      .then((r) => setCustomers(r.data))
+      .catch(() => toast.error('Không tải được danh sách lớp. Tải lại trang để thử lại.'));
     setSelectedCustomer(null);
   }, [selectedSeasonId, embedded]);
 
   useEffect(() => {
-    setShowDupOnly(false);
+    setFilter('all');
+    setTab('students');
     setSearch('');
+  }, [selectedCustomer]);
+
+  useEffect(() => {
+    setStudentsError(false);
     if (!selectedCustomer) {
       setStudents([]);
       setTotalMale(0);
@@ -198,12 +225,13 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
         setTotalMale(r.totalMale ?? 0);
         setTotalFemale(r.totalFemale ?? 0);
       })
+      .catch(() => setStudentsError(true))
       .finally(() => setLoadingStudents(false));
     scheduleService
       .getByCustomer(selectedCustomer._id)
       .then((r) => setSchedules(r))
       .catch(() => setSchedules(null));
-  }, [selectedCustomer]);
+  }, [selectedCustomer, reloadKey]);
 
   const noSchedule = selectedCustomer ? !schedules : false;
   const disabledAll = !selectedCustomer || noSchedule;
@@ -217,9 +245,16 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
     return new Set([...count.entries()].filter(([, n]) => n > 1).map(([k]) => k));
   }, [students]);
 
+  const incompleteCount = students.filter(isIncomplete).length;
   useEffect(() => {
-    if (showDupOnly && duplicateNorms.size === 0) setShowDupOnly(false);
-  }, [duplicateNorms, showDupOnly]);
+    if (filter === 'dup' && duplicateNorms.size === 0) setFilter('all');
+    if (filter === 'incomplete' && incompleteCount === 0) setFilter('all');
+  }, [duplicateNorms, incompleteCount, filter]);
+
+  const sizeChanges = useSizeChanges(
+    selectedCustomer && !noSchedule ? selectedCustomer._id : undefined,
+    students,
+  );
 
   const duplicateCount = students.filter((s) => duplicateNorms.has(normalizeName(s.name))).length;
   const fillPercent =
@@ -371,6 +406,17 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
     URL.revokeObjectURL(url);
   };
 
+  const blankStudent = (): StudentForm => ({
+    name: '',
+    gender: 'male',
+    height: undefined,
+    weight: undefined,
+    notes: '',
+    costumes: scheduleCostumes
+      .filter((c) => c.gender === 'male' || c.gender === 'unisex')
+      .map((c) => c._id),
+  });
+
   const openCreate = () => {
     setEditing(null);
     reset({
@@ -416,11 +462,19 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
         setStudents((prev) => [...prev, created]);
         if (created.gender === 'male') setTotalMale((v) => v + 1);
         else if (created.gender === 'female') setTotalFemale((v) => v + 1);
-        toast.success('Thêm học sinh thành công!');
+        toast.success(`Đã thêm ${created.name}`);
+        if (addAnotherRef.current) {
+          // Giữ form mở, xoá trắng để nhập học sinh kế tiếp
+          addAnotherRef.current = false;
+          reset(blankStudent());
+          window.setTimeout(() => document.getElementById('stuName')?.focus(), 0);
+          return;
+        }
       }
       setModalOpen(false);
     } catch {
-      toast.error('Có lỗi xảy ra, vui lòng thử lại.');
+      addAnotherRef.current = false;
+      toast.error('Không lưu được học sinh. Kiểm tra kết nối mạng rồi bấm Lưu lại.');
     }
   };
 
@@ -565,7 +619,6 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
     <>
       <Button
         variant="outline"
-        className="max-md:flex-1"
         onClick={() => importFileRef.current?.click()}
         disabled={disabledAll}
       >
@@ -574,7 +627,6 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
       </Button>
       <Button
         variant="outline"
-        className="max-md:flex-1"
         onClick={handleExportExcel}
         disabled={disabledAll || students.length === 0}
       >
@@ -584,13 +636,49 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
     </>
   );
 
+  // Mobile: Excel là việc ngồi bàn → gom vào menu "…" cạnh ô chọn lớp
+  const excelMenu = (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-[42px] w-[42px] shrink-0 md:hidden"
+          aria-label="Nhập / xuất Excel"
+          disabled={disabledAll}
+        >
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => importFileRef.current?.click()}>
+          <Upload className="h-4 w-4" />
+          Nhập từ Excel
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={handleExportExcel} disabled={students.length === 0}>
+          <Download className="h-4 w-4" />
+          Xuất Excel
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  const deletingStudent = students.find((s) => s._id === confirmId);
+  const editingRequests = editing ? sizeChanges.byStudent.get(editing._id)?.items : undefined;
+  const sizeStudentCount = sizeChanges.byStudent.size;
+  const showTabs = !!selectedCustomer && !noSchedule;
+
   return (
     <div className="flex flex-col md:min-h-0 md:flex-1">
       {!embedded && (
         <PageHeader
           title="Thông tin học sinh"
-          className="max-md:[&>div:last-child]:self-stretch"
-          action={excelActions}
+          className="max-md:mb-0 max-md:gap-0 max-md:border-0 max-md:pb-0"
+          action={
+            selectedCustomer ? (
+              <div className="flex gap-2 max-md:hidden">{excelActions}</div>
+            ) : undefined
+          }
         />
       )}
       <input
@@ -604,28 +692,32 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
       {/* Class selector */}
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border bg-card p-3.5">
         {embedded && (
-          <div className="flex flex-wrap gap-2 max-md:w-full max-md:[&>*]:flex-1">
-            {excelActions}
-          </div>
+          <>
+            <div className="flex gap-2 max-md:hidden">{excelActions}</div>
+            {excelMenu}
+          </>
         )}
         {!embedded && (
-          <>
+          <div className="flex w-full gap-2 md:w-auto">
             <Label className="sr-only">Chọn lớp</Label>
-            <div className="relative w-full min-w-[220px] md:w-[400px]">
+            <div className="relative min-w-0 flex-1 md:w-[400px] md:flex-none">
               <School className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Combobox
                 className="pl-9 max-md:h-[42px] max-md:bg-muted max-md:font-semibold"
                 options={customers.map((c) => classShootOption(c, ' · '))}
                 value={selectedCustomer?._id ?? ''}
                 onChange={(v) => setSelectedCustomer(customers.find((c) => c._id === v) ?? null)}
-                placeholder="-- Chọn lớp --"
+                placeholder="Chọn lớp…"
+                compactOnMobile
               />
             </div>
-          </>
+            {selectedCustomer && excelMenu}
+          </div>
         )}
         {selectedCustomer && schedules && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
+            {/* Ô chọn lớp (desktop) đã hiện ngày chụp */}
+            <span className={cn('inline-flex items-center gap-1.5', !embedded && 'md:hidden')}>
               <Calendar className="h-4 w-4" />
               <span className="md:max-2xl:sr-only">Ngày chụp</span>
               {formatDate(schedules.shootDate)}
@@ -638,56 +730,63 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
             )}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-1 sm:ml-auto max-md:grid max-md:w-full max-md:grid-cols-2 max-md:gap-1.5 max-md:border-t max-md:pt-2.5">
-          <Button
-            variant="ghost"
-            className="max-md:bg-muted max-md:font-semibold md:px-2.5"
-            onClick={handleCopy}
-            disabled={disabledAll}
-            title={publicUrl}
-          >
-            {copied ? (
-              <ClipboardCheck className="text-emerald-500" />
-            ) : (
-              <Link2 className="text-muted-foreground" />
-            )}
-            {copied ? (
-              <>
-                <span className="max-md:hidden">Đã copy link nhập liệu!</span>
-                <span className="md:hidden">Đã copy link</span>
-              </>
-            ) : (
-              <>
-                <span className="max-md:hidden md:max-2xl:hidden">Copy link nhập liệu</span>
-                <span className="md:max-2xl:inline 2xl:hidden">Link nhập liệu</span>
-              </>
-            )}
-          </Button>
-          <Button
-            variant="ghost"
-            className="max-md:bg-muted max-md:font-semibold md:px-2.5"
-            onClick={handleCopyInfo}
-            disabled={disabledAll || students.length === 0}
-            title="Copy thông tin gửi đồ"
-          >
-            {copiedInfo ? (
-              <ClipboardCheck className="text-emerald-500" />
-            ) : (
-              <Box className="text-muted-foreground" />
-            )}
-            {copiedInfo ? (
-              <>
-                <span className="max-md:hidden">Đã copy thông tin gửi đồ!</span>
-                <span className="md:hidden">Đã copy</span>
-              </>
-            ) : (
-              <>
-                <span className="max-md:hidden md:max-2xl:hidden">Copy thông tin gửi đồ</span>
-                <span className="md:max-2xl:inline 2xl:hidden">Thông tin gửi đồ</span>
-              </>
-            )}
-          </Button>
-        </div>
+        {selectedCustomer && (
+          <div className="flex flex-wrap items-center gap-1 sm:ml-auto max-md:grid max-md:w-full max-md:grid-cols-2 max-md:gap-1.5 max-md:border-t max-md:pt-2.5">
+            <Button
+              variant="ghost"
+              className="max-md:h-10 max-md:bg-muted max-md:font-semibold md:px-2.5"
+              onClick={handleCopy}
+              disabled={disabledAll}
+              title={`Gửi cho lớp để học sinh tự điền số đo: ${publicUrl}`}
+              aria-label="Copy link nhập liệu gửi cho lớp"
+            >
+              {copied ? (
+                <ClipboardCheck className="text-emerald-500" />
+              ) : (
+                <Link2 className="text-muted-foreground" />
+              )}
+              {copied ? (
+                <>
+                  <span className="max-md:hidden">Đã copy link nhập liệu!</span>
+                  <span className="md:hidden">Đã copy link</span>
+                </>
+              ) : (
+                <>
+                  <span className="max-md:hidden md:max-2xl:hidden">Copy link nhập liệu</span>
+                  <span className="md:max-2xl:inline 2xl:hidden">Link nhập liệu</span>
+                </>
+              )}
+            </Button>
+            <Button
+              variant="ghost"
+              className="max-md:h-10 max-md:bg-muted max-md:font-semibold md:px-2.5"
+              onClick={handleCopyInfo}
+              disabled={disabledAll || students.length === 0}
+              title="Gửi bên đồ: sĩ số, số bộ từng trang phục, người nhận"
+              aria-label="Copy thông tin gửi đồ cho bên đồ"
+            >
+              {copiedInfo ? (
+                <ClipboardCheck className="text-emerald-500" />
+              ) : (
+                <Box className="text-muted-foreground" />
+              )}
+              {copiedInfo ? (
+                <>
+                  <span className="max-md:hidden">Đã copy thông tin gửi đồ!</span>
+                  <span className="md:hidden">Đã copy</span>
+                </>
+              ) : (
+                <>
+                  <span className="max-md:hidden md:max-2xl:hidden">Copy thông tin gửi đồ</span>
+                  <span className="md:max-2xl:inline 2xl:hidden">Thông tin gửi đồ</span>
+                </>
+              )}
+            </Button>
+            <span className="sr-only" aria-live="polite">
+              {copied ? 'Đã copy link nhập liệu' : copiedInfo ? 'Đã copy thông tin gửi đồ' : ''}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Empty state */}
@@ -697,9 +796,11 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
             <School className="h-10 w-10 text-muted-foreground/70" />
           </div>
           <p className="text-base font-medium text-foreground">
-            Chọn lớp để xem danh sách học sinh
+            Chọn lớp ở ô phía trên để xem học sinh
           </p>
-          <p className="text-sm mt-1">Sau đó bạn có thể copy link để học sinh tự nhập thông tin</p>
+          <p className="mx-auto mt-1 max-w-sm px-4 text-sm">
+            Copy link nhập liệu gửi cho lớp để học sinh tự điền số đo và trang phục.
+          </p>
         </div>
       )}
 
@@ -714,27 +815,79 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
         </div>
       )}
 
-      {/* Student list */}
-      {selectedCustomer && (
-        <>
-          {!noSchedule && students.length > 0 && (
-            <SizeChangePanel
-              customerId={selectedCustomer._id}
-              classLine={[selectedCustomer.className, getSchoolName(selectedCustomer)]
-                .filter(Boolean)
-                .join(' · ')}
-              refreshKey={students}
-            />
-          )}
+      {/* Tabs: Học sinh / Đổi size */}
+      {showTabs && (
+        <div
+          role="tablist"
+          aria-label="Nội dung lớp"
+          className="mb-3 inline-flex h-10 w-full items-center gap-0.5 rounded-md bg-muted p-[3px] md:mb-4 md:h-9 md:w-auto md:self-start"
+        >
+          {(
+            [
+              { v: 'students', label: 'Học sinh', count: students.length },
+              { v: 'sizes', label: 'Đổi size', count: sizeStudentCount },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.v}
+              type="button"
+              role="tab"
+              id={`size-tab-${t.v}`}
+              aria-selected={tab === t.v}
+              aria-controls={`size-panel-${t.v}`}
+              onClick={() => setTab(t.v)}
+              className={cn(
+                'inline-flex h-full flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                tab === t.v
+                  ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(28,26,23,0.12)]'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {t.v === 'sizes' && <Shirt className="h-4 w-4" />}
+              {t.label}
+              <span
+                className={cn(
+                  'tabular rounded px-1.5 text-xs',
+                  t.v === 'sizes' && t.count > 0
+                    ? 'bg-amber-500/[0.14] font-semibold text-amber-900 dark:text-amber-300'
+                    : 'bg-background/70 text-muted-foreground',
+                )}
+              >
+                {t.count}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 max-md:flex-col max-md:items-stretch max-md:gap-2.5 max-md:pt-1.5">
+      {showTabs && tab === 'sizes' && (
+        <div role="tabpanel" id="size-panel-sizes" aria-labelledby="size-tab-sizes">
+          <SizeChangePanel
+            customerId={selectedCustomer._id}
+            classLine={[selectedCustomer.className, getSchoolName(selectedCustomer)]
+              .filter(Boolean)
+              .join(' · ')}
+            state={sizeChanges}
+          />
+        </div>
+      )}
+
+      {/* Student list */}
+      {selectedCustomer && tab === 'students' && (
+        <div
+          role={showTabs ? 'tabpanel' : undefined}
+          id="size-panel-students"
+          aria-labelledby={showTabs ? 'size-tab-students' : undefined}
+          className="flex flex-col max-md:pb-16 md:min-h-0 md:flex-1"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 max-md:flex-col max-md:items-stretch max-md:gap-2.5">
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
-              <h3 className="font-display text-lg font-bold text-foreground max-md:text-base max-md:font-semibold">
+              <h2 className="font-display text-lg font-bold text-foreground max-md:sr-only">
                 Danh sách học sinh
-              </h3>
+              </h2>
               {loadingStudents ? (
                 <Skeleton className="h-4 w-56" />
-              ) : (
+              ) : studentsError ? null : (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
                   <span className="inline-flex items-center gap-2">
                     <span className="tabular">
@@ -742,41 +895,62 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                       {selectedCustomer.total} đã điền
                     </span>
                     <span
-                      className="h-1 w-16 overflow-hidden rounded-full bg-muted"
+                      className="h-1 w-16 overflow-hidden rounded-full bg-foreground/10"
                       role="progressbar"
-                      aria-label="Tiến độ điền thông tin"
+                      aria-label={`Đã điền ${students.length}/${selectedCustomer.total} học sinh`}
                       aria-valuemin={0}
                       aria-valuemax={selectedCustomer.total}
                       aria-valuenow={students.length}
                     >
                       <span
-                        className="block h-full rounded-full bg-emerald-500 transition-all"
+                        className="block h-full rounded-full bg-foreground/70 transition-all"
                         style={{ width: `${fillPercent}%` }}
                       />
                     </span>
                   </span>
                   <span className="tabular">
-                    <span className="text-blue-600 dark:text-blue-400">Nam {totalMale}</span>
+                    Nam <span className="font-semibold text-foreground">{totalMale}</span>
                     {' · '}
-                    <span className="text-pink-600 dark:text-pink-400">Nữ {totalFemale}</span>
+                    Nữ <span className="font-semibold text-foreground">{totalFemale}</span>
                   </span>
                   {duplicateNorms.size > 0 && (
                     <button
                       type="button"
-                      aria-pressed={showDupOnly}
+                      aria-pressed={filter === 'dup'}
                       title="Kiểm tra lại trước khi gửi đồ"
-                      onClick={() => setShowDupOnly((v) => !v)}
+                      onClick={() => setFilter((f) => (f === 'dup' ? 'all' : 'dup'))}
                       className={cn(
-                        'inline-flex h-7 items-center gap-1.5 rounded-md border border-transparent bg-amber-500/[0.14] px-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-500/25 dark:text-amber-300',
-                        showDupOnly && 'border-amber-600/60 dark:border-amber-400/60',
+                        'inline-flex h-8 items-center gap-1.5 rounded-md border border-transparent bg-amber-500/[0.14] px-2.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-500/25 dark:text-amber-300',
+                        filter === 'dup' && 'border-amber-700/50 dark:border-amber-400/60',
                       )}
                     >
                       <AlertTriangle className="h-3.5 w-3.5" />
                       <span className="tabular">{duplicateCount} trùng tên</span>
-                      <span className="font-medium opacity-80">
-                        · {showDupOnly ? 'Hiện tất cả' : 'Chỉ hiện trùng'}
-                      </span>
                     </button>
+                  )}
+                  {incompleteCount > 0 && (
+                    <button
+                      type="button"
+                      aria-pressed={filter === 'incomplete'}
+                      title="Học sinh thiếu chiều cao, cân nặng hoặc chưa chọn trang phục"
+                      onClick={() => setFilter((f) => (f === 'incomplete' ? 'all' : 'incomplete'))}
+                      className={cn(
+                        'inline-flex h-8 items-center gap-1.5 rounded-md border border-transparent bg-muted px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/10',
+                        filter === 'incomplete' && 'border-foreground/40',
+                      )}
+                    >
+                      <span className="tabular">{incompleteCount} thiếu thông tin</span>
+                    </button>
+                  )}
+                  {filter !== 'all' && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto px-0"
+                      onClick={() => setFilter('all')}
+                    >
+                      Hiện tất cả
+                    </Button>
                   )}
                 </div>
               )}
@@ -795,24 +969,76 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
               </div>
               <Button
                 variant="gradient"
-                className="max-md:h-10"
+                className="max-md:hidden"
                 onClick={openCreate}
                 disabled={noSchedule}
               >
-                <UserPlus className="md:hidden" />
-                <Plus className="hidden md:block" />
+                <Plus />
                 Thêm học sinh
               </Button>
             </div>
           </div>
 
-          {loadingStudents ? (
-            <TableSkeleton cols={7} rows={4} />
+          {/* Mobile: nút chính trong vùng ngón cái, ngay trên thanh tab */}
+          {!noSchedule && (
+            <div className="pointer-events-none fixed inset-x-0 bottom-[calc(68px+max(16px,env(safe-area-inset-bottom)))] z-10 px-4 pb-3 md:hidden">
+              <Button
+                variant="gradient"
+                className="pointer-events-auto h-11 w-full shadow-[0_6px_16px_rgba(28,26,23,0.18)]"
+                onClick={openCreate}
+              >
+                <UserPlus />
+                Thêm học sinh
+              </Button>
+            </div>
+          )}
+
+          {studentsError ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center gap-3 rounded-lg border bg-card px-4 py-10 text-center"
+            >
+              <p className="text-sm font-medium text-foreground">
+                Không tải được danh sách học sinh
+              </p>
+              <p className="text-sm text-muted-foreground">Kiểm tra kết nối mạng rồi thử lại.</p>
+              <Button variant="outline" onClick={() => setReloadKey((k) => k + 1)}>
+                <RefreshCw />
+                Thử lại
+              </Button>
+            </div>
+          ) : loadingStudents ? (
+            <>
+              <div className="max-md:hidden">
+                <TableSkeleton cols={7} rows={4} />
+              </div>
+              <div className="space-y-2.5 md:hidden">
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} className="h-36 w-full rounded-lg" />
+                ))}
+              </div>
+            </>
           ) : (
             (() => {
-              const displayedStudents = showDupOnly
-                ? students.filter((s) => duplicateNorms.has(normalizeName(s.name)))
-                : students;
+              const displayedStudents =
+                filter === 'dup'
+                  ? students.filter((s) => duplicateNorms.has(normalizeName(s.name)))
+                  : filter === 'incomplete'
+                    ? students.filter(isIncomplete)
+                    : students;
+              const sizeBadge = (s: StudentResponse) => {
+                const n = sizeChanges.byStudent.get(s._id)?.items.length;
+                return n ? (
+                  <Badge
+                    variant="warning"
+                    className="px-2 py-0 font-medium"
+                    title={`${n} món cần đổi size`}
+                  >
+                    <Shirt className="h-3 w-3" />
+                    Đổi size{n > 1 ? ` ${n}` : ''}
+                  </Badge>
+                ) : null;
+              };
               const searchKey = foldDiacritics(search);
               const visibleStudents = searchKey
                 ? displayedStudents.filter((s) => foldDiacritics(s.name).includes(searchKey))
@@ -832,12 +1058,15 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                     const isDup = duplicateNorms.has(normalizeName(s.name));
                     return (
                       <>
-                        {s.name}
-                        {isDup && (
-                          <Badge variant="warning" className="ml-2 px-2 py-0 font-medium">
-                            trùng tên
-                          </Badge>
-                        )}
+                        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {s.name}
+                          {isDup && (
+                            <Badge variant="warning" className="px-2 py-0 font-medium">
+                              trùng tên
+                            </Badge>
+                          )}
+                          {sizeBadge(s)}
+                        </span>
                         {s.notes && (
                           <p
                             className="mt-0.5 w-0 min-w-full truncate font-normal text-muted-foreground 2xl:hidden"
@@ -853,11 +1082,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                 {
                   key: 'gender',
                   header: 'Giới tính',
-                  render: (s) => (
-                    <Badge variant={s.gender === 'male' ? 'info' : 'pink'}>
-                      {GENDER_LABEL[s.gender]}
-                    </Badge>
-                  ),
+                  render: (s) => <span className="text-foreground">{GENDER_LABEL[s.gender]}</span>,
                 },
                 {
                   key: 'height',
@@ -946,22 +1171,24 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                       emptyTitle={
                         searchKey
                           ? 'Không tìm thấy học sinh phù hợp'
-                          : showDupOnly
+                          : filter === 'dup'
                             ? 'Không còn học sinh trùng tên'
-                            : 'Chưa có học sinh nào'
+                            : filter === 'incomplete'
+                              ? 'Học sinh nào cũng đã đủ thông tin'
+                              : 'Chưa có học sinh nào'
                       }
                       emptyDescription={
                         searchKey
                           ? 'Thử tên khác, gõ không dấu cũng được.'
-                          : showDupOnly
+                          : filter !== 'all'
                             ? 'Bỏ lọc để xem toàn bộ danh sách.'
-                            : undefined
+                            : 'Copy link nhập liệu gửi cho lớp để học sinh tự điền.'
                       }
                       emptyIcon={<GraduationCap className="h-10 w-10 text-primary" />}
                     />
-                    {!searchKey && showDupOnly && displayedStudents.length === 0 && (
+                    {!searchKey && filter !== 'all' && displayedStudents.length === 0 && (
                       <div className="text-center mt-2">
-                        <Button variant="link" size="sm" onClick={() => setShowDupOnly(false)}>
+                        <Button variant="link" size="sm" onClick={() => setFilter('all')}>
                           Hiện tất cả
                         </Button>
                       </div>
@@ -972,43 +1199,29 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                   <div className="space-y-2.5 md:hidden">
                     {visibleStudents.map((s) => {
                       const isDup = duplicateNorms.has(normalizeName(s.name));
-                      const isMale = s.gender === 'male';
                       return (
                         <div
                           key={s._id}
                           onClick={() => openEdit(s)}
                           className={cn(
                             'cursor-pointer space-y-3 rounded-lg border bg-card p-3.5',
-                            isDup && 'border-primary',
+                            isDup && 'border-amber-600/50 dark:border-amber-400/50',
                           )}
                         >
                           <div className="flex items-center gap-3">
-                            <div
-                              className={cn(
-                                'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold',
-                                isMale
-                                  ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
-                                  : 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
-                              )}
-                            >
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-[13px] font-bold text-foreground">
                               {getInitials(s.name)}
                             </div>
                             <div className="min-w-0 flex-1 space-y-1">
-                              <p className="truncate text-[14.5px] font-semibold text-foreground">
+                              <p className="truncate text-base font-semibold text-foreground">
                                 {s.name}
                               </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                <Badge variant={isMale ? 'info' : 'violet'}>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs text-muted-foreground">
                                   {GENDER_LABEL[s.gender]}
-                                </Badge>
-                                {isDup && (
-                                  <Badge
-                                    variant="warning"
-                                    className="bg-primary/15 text-primary-700 dark:text-primary"
-                                  >
-                                    Trùng tên
-                                  </Badge>
-                                )}
+                                </span>
+                                {isDup && <Badge variant="warning">Trùng tên</Badge>}
+                                {sizeBadge(s)}
                               </div>
                             </div>
                             <div
@@ -1056,7 +1269,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                                   {label}
                                 </span>
-                                <span className="shrink-0 text-[13.5px] font-semibold text-foreground tabular">
+                                <span className="shrink-0 text-sm font-semibold text-foreground tabular">
                                   {value}
                                 </span>
                               </div>
@@ -1078,9 +1291,7 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                           {s.notes && (
                             <div className="flex items-start gap-2">
                               <StickyNote className="mt-px h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                              <p className="min-w-0 text-[12.5px] text-muted-foreground">
-                                {s.notes}
-                              </p>
+                              <p className="min-w-0 text-xs text-muted-foreground">{s.notes}</p>
                             </div>
                           )}
                         </div>
@@ -1090,25 +1301,25 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                       <div className="rounded-lg border bg-card py-10 text-center text-muted-foreground">
                         {searchKey ? (
                           'Không tìm thấy học sinh phù hợp'
-                        ) : showDupOnly ? (
+                        ) : filter !== 'all' ? (
                           <span>
-                            Không còn học sinh trùng tên —{' '}
+                            Không còn học sinh nào khớp bộ lọc —{' '}
                             <Button
                               variant="link"
                               size="sm"
                               className="h-auto p-0"
-                              onClick={() => setShowDupOnly(false)}
+                              onClick={() => setFilter('all')}
                             >
                               Hiện tất cả
                             </Button>
                           </span>
                         ) : (
-                          'Không có học sinh nào'
+                          'Chưa có học sinh nào. Copy link nhập liệu gửi cho lớp.'
                         )}
                       </div>
                     )}
                     {visibleStudents.length > 0 && (
-                      <p className="pt-1 text-center text-[12.5px] text-muted-foreground">
+                      <p className="pt-1 text-center text-xs text-muted-foreground">
                         Hiển thị {visibleStudents.length} học sinh
                       </p>
                     )}
@@ -1117,14 +1328,14 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
               );
             })()
           )}
-        </>
+        </div>
       )}
 
       <ConfirmDialog
         open={!!confirmId}
         onOpenChange={(o) => !o && setConfirmId(null)}
-        title="Xác nhận xoá"
-        message="Bạn có chắc muốn xoá học sinh này?"
+        title="Xoá học sinh?"
+        message={`Xoá ${deletingStudent?.name ?? 'học sinh này'} khỏi lớp. Không hoàn tác được.`}
         onConfirm={doDelete}
       />
 
@@ -1271,11 +1482,26 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
         open={modalOpen}
         onOpenChange={setModalOpen}
         title={editing ? 'Sửa học sinh' : 'Thêm học sinh'}
+        initialFocus="stuName"
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
               Huỷ
             </Button>
+            {!editing && (
+              <Button
+                type="submit"
+                form="customersizepage-form"
+                variant="outline"
+                disabled={isSubmitting}
+                onClick={() => {
+                  addAnotherRef.current = true;
+                }}
+                className="max-md:hidden"
+              >
+                Lưu & thêm tiếp
+              </Button>
+            )}
             <Button
               type="submit"
               form="customersizepage-form"
@@ -1287,7 +1513,45 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
           </>
         }
       >
-        <form id="customersizepage-form" onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+        <form
+          id="customersizepage-form"
+          onSubmit={(e) => {
+            // Lỗi validate thì không giữ cờ "thêm tiếp" sang lần bấm Lưu sau
+            handleSubmit(onSubmit, () => {
+              addAnotherRef.current = false;
+            })(e);
+          }}
+          className="space-y-3"
+        >
+          {editingRequests && editingRequests.length > 0 && (
+            <div className="rounded-md bg-amber-500/[0.10] px-3 py-2.5 text-sm">
+              <p className="flex items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-300">
+                <Shirt className="h-4 w-4" />
+                Học sinh đã gửi yêu cầu đổi size
+              </p>
+              <ul className="mt-1 space-y-0.5 text-foreground">
+                {editingRequests.map((r) => (
+                  <li key={r._id} className="flex flex-wrap gap-x-2">
+                    <span>{r.costume.name}</span>
+                    <span className="font-semibold tabular">
+                      {r.currentSize} → {r.newSize}
+                    </span>
+                    {r.note && <span className="text-muted-foreground">({r.note})</span>}
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="mt-1 text-[13px] font-medium text-foreground underline underline-offset-2"
+                onClick={() => {
+                  setModalOpen(false);
+                  setTab('sizes');
+                }}
+              >
+                Xem ở tab Đổi size
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Họ tên" required htmlFor="stuName" className="sm:col-span-2">
               <Input id="stuName" {...register('name', { required: true })} />

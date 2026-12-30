@@ -24,7 +24,7 @@ export interface ComboboxOption {
 }
 
 const OptionTag = ({ children }: { children: string }) => (
-  <span className="ml-2 shrink-0 rounded-full bg-emerald-600/[0.12] px-1.5 py-px text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+  <span className="ml-2 shrink-0 rounded-full bg-emerald-600/[0.12] px-1.5 py-px text-xs font-semibold text-emerald-800 dark:text-emerald-300">
     {children}
   </span>
 );
@@ -38,6 +38,8 @@ interface ComboboxProps {
   emptyText?: string;
   disabled?: boolean;
   className?: string;
+  /** Mobile: ô đã chọn chỉ hiện `label` (ẩn tag/meta) khi trang đã hiện thông tin đó ở chỗ khác. */
+  compactOnMobile?: boolean;
 }
 
 /**
@@ -70,6 +72,7 @@ export const Combobox = ({
   emptyText = 'Không có kết quả.',
   disabled,
   className,
+  compactOnMobile,
 }: ComboboxProps) => {
   const [open, setOpen] = React.useState(false);
   const selected = options.find((o) => o.value === value);
@@ -90,9 +93,18 @@ export const Combobox = ({
       >
         {selected?.label ?? placeholder}
       </span>
-      {selected?.tag && <OptionTag>{selected.tag}</OptionTag>}
+      {selected?.tag && (
+        <span className={cn('contents', compactOnMobile && 'max-sm:hidden')}>
+          <OptionTag>{selected.tag}</OptionTag>
+        </span>
+      )}
       {selected?.meta && (
-        <span className="ml-2 shrink-0 text-xs font-normal tabular text-muted-foreground">
+        <span
+          className={cn(
+            'ml-2 shrink-0 text-xs font-normal tabular text-muted-foreground',
+            compactOnMobile && 'max-sm:hidden',
+          )}
+        >
           {selected.meta}
         </span>
       )}
