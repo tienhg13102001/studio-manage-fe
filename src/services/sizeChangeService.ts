@@ -55,6 +55,17 @@ export const sizeChangeService = {
         ApiResponse<{ deleted: number }>
       >(`/customers/${customer}/size-changes${student ? `/students/${student}` : ''}`)
       .then((r) => r.data.data),
+  /** Nhân viên sửa 1 yêu cầu (size hiện tại, size đổi, ghi chú). */
+  update: (
+    customer: string,
+    requestId: string,
+    data: Pick<SizeChangeRequest, 'currentSize' | 'newSize' | 'note'>,
+  ) =>
+    api
+      .put<
+        ApiResponse<Pick<SizeChangeRequest, 'currentSize' | 'newSize' | 'note'>>
+      >(`/customers/${customer}/size-changes/${requestId}`, data)
+      .then((r) => r.data.data),
   setLock: (customer: string, locked: boolean) =>
     api
       .put<ApiResponse<{ locked: boolean }>>(`/customers/${customer}/size-change-lock`, { locked })

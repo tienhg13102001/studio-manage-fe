@@ -7,6 +7,7 @@ import {
   Copy,
   Link2,
   Lock,
+  Pencil,
   RefreshCw,
   Shirt,
   Trash2,
@@ -16,6 +17,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { sizeChangeService, type SizeChangeRequest } from '../../services/sizeChangeService';
+import SizeChangeEditDialog from './SizeChangeEditDialog';
 
 interface SizeChangePanelProps {
   customerId: string;
@@ -44,6 +46,7 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
     null,
   );
   const [deleting, setDeleting] = useState(false);
+  const [editing, setEditing] = useState<SizeChangeRequest | null>(null);
 
   const load = useCallback(() => {
     setError(false);
@@ -261,6 +264,16 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
               <Button
                 variant="ghost"
                 size="icon"
+                aria-label={`Sửa yêu cầu ${r.costume.name} của ${r.student.name}`}
+                title="Sửa size / ghi chú"
+                onClick={() => setEditing(r)}
+                className="-my-1 -mr-1 h-8 w-8 text-muted-foreground hover:text-foreground"
+              >
+                <Pencil />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
                 aria-label={`Xoá yêu cầu của ${r.student.name}`}
                 title="Xoá yêu cầu của học sinh này"
                 onClick={() => setConfirmTarget(r.student)}
@@ -286,6 +299,12 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
         </div>
       )}
 
+      <SizeChangeEditDialog
+        customerId={customerId}
+        request={editing}
+        onOpenChange={(o) => !o && setEditing(null)}
+        onSaved={(u) => setRequests((prev) => prev.map((r) => (r._id === u._id ? u : r)))}
+      />
       <ConfirmDialog
         open={!!confirmTarget}
         onOpenChange={(o) => !o && !deleting && setConfirmTarget(null)}
