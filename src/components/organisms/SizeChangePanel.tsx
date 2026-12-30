@@ -113,7 +113,7 @@ const SizeChangePanel = ({ customerId, classLine, state }: SizeChangePanelProps)
   const handleCopy = () => {
     const lines = requests.map(
       (r) =>
-        `${r.student.name} - ${r.costume.name} - ${r.currentSize} - ${r.newSize}${r.note ? ` (${r.note})` : ''}`,
+        `${r.student.name} - ${r.costume.name} - ${r.currentSize} -> ${r.newSize}${r.note ? ` (${r.note})` : ''}`,
     );
     const text = `Đổi size lớp ${classLine} (${requests.length} bộ):\n${lines.join('\n')}`;
     navigator.clipboard.writeText(text).then(() => {
