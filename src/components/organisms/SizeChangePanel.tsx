@@ -170,8 +170,9 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
               <Badge
                 variant={requests.length > 0 ? 'warning' : 'neutral'}
                 className="shrink-0 tabular"
+                title={`${byStudent.length} học sinh · ${requests.length} món cần đổi`}
               >
-                {requests.length}
+                {byStudent.length}
               </Badge>
               {requests.length === 0 && (
                 <span
@@ -258,38 +259,8 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
 
       {hasRequests && expanded && (
         <ul id={listId} className="max-h-72 divide-y overflow-y-auto border-t">
-          {byStudent.map(({ student, items }) => (
-            <li key={student._id} className="flex items-start gap-x-3 px-3.5 py-2 text-sm md:px-5">
-              <div className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:gap-3">
-                <span className="min-w-0 py-0.5 font-semibold text-foreground md:w-56 md:shrink-0 md:truncate">
-                  {student.name}
-                </span>
-                <ul className="min-w-0 flex-1 space-y-0.5">
-                  {items.map((r) => (
-                    <li key={r._id} className="flex items-center gap-x-3">
-                      <span className="min-w-0 flex-1 text-muted-foreground">
-                        {r.costume.name}
-                        {r.note && <span className="text-foreground"> · {r.note}</span>}
-                      </span>
-                      <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold tabular">
-                        <span className="text-muted-foreground">{r.currentSize}</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span className="text-foreground">{r.newSize}</span>
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Sửa yêu cầu ${r.costume.name} của ${student.name}`}
-                        title="Sửa size / ghi chú"
-                        onClick={() => setEditing(r)}
-                        className="-my-1 h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
-                      >
-                        <Pencil />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+          {byStudent.map(({ student, items }) => {
+            const deleteButton = (className: string) => (
               <Button
                 variant="ghost"
                 size="icon"
@@ -300,12 +271,53 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
                     : 'Xoá yêu cầu của học sinh này'
                 }
                 onClick={() => setConfirmTarget(student)}
-                className="-mr-2 h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                className={cn(
+                  'h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive',
+                  className,
+                )}
               >
                 <Trash2 />
               </Button>
-            </li>
-          ))}
+            );
+            return (
+              <li key={student._id} className="px-3.5 py-2.5 text-sm md:flex md:gap-3 md:px-5">
+                <div className="flex items-center gap-2 md:w-56 md:shrink-0 md:items-start">
+                  <span className="min-w-0 flex-1 truncate font-semibold text-foreground md:py-0.5">
+                    {student.name}
+                  </span>
+                  {deleteButton('-my-1 -mr-2 md:hidden')}
+                </div>
+                <ul className="mt-1.5 space-y-2 md:mt-0 md:min-w-0 md:flex-1 md:space-y-1.5">
+                  {items.map((r) => (
+                    <li key={r._id} className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1 md:py-0.5">
+                        <p className="text-foreground">{r.costume.name}</p>
+                        {r.note && (
+                          <p className="text-[13px] leading-snug text-muted-foreground">{r.note}</p>
+                        )}
+                      </div>
+                      <span className="mt-px inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[13px] font-semibold tabular">
+                        <span className="text-muted-foreground">{r.currentSize}</span>
+                        <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                        <span className="text-foreground">{r.newSize}</span>
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Sửa yêu cầu ${r.costume.name} của ${student.name}`}
+                        title="Sửa size / ghi chú"
+                        onClick={() => setEditing(r)}
+                        className="-my-1 -mr-2 h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground md:mr-0"
+                      >
+                        <Pencil />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+                {deleteButton('-my-1 -mr-2 hidden md:inline-flex')}
+              </li>
+            );
+          })}
         </ul>
       )}
       {hasRequests && expanded && (
