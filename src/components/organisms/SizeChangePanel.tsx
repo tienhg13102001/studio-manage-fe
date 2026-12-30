@@ -258,7 +258,7 @@ const SizeChangePanel = ({ customerId, classLine, refreshKey }: SizeChangePanelP
       </div>
 
       {hasRequests && expanded && (
-        <ul id={listId} className="max-h-72 divide-y overflow-y-auto border-t">
+        <ul id={listId} className="divide-y border-t md:max-h-72 md:overflow-y-auto">
           {byStudent.map(({ student, items }) => {
             const deleteButton = (className: string) => (
               <Button
