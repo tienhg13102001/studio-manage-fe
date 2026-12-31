@@ -268,6 +268,9 @@ const SizeChangeFormPage = () => {
         <p className="mt-3 text-sm text-muted-foreground">
           Sau khi thử đồ, chọn tên bạn và những món cần đổi. Size xem trên nhãn của đồ.
         </p>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Gửi rồi vẫn sửa được: mở lại link này và chọn đúng tên của bạn.
+        </p>
       </div>
 
       <form
@@ -288,8 +291,9 @@ const SizeChangeFormPage = () => {
             emptyText="Không thấy tên — nhắn studio để được thêm"
           />
           {existing.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              Bạn đã gửi {existing.length} yêu cầu trước đó — sửa bên dưới rồi gửi lại.
+            <p className="rounded-lg bg-amber-500/[0.12] px-3 py-2 text-[13px] text-amber-900 dark:text-amber-200">
+              Bạn đã gửi {existing.length} món trước đó. Sửa size, bỏ tích hoặc tích thêm món rồi
+              bấm <span className="font-semibold">Cập nhật</span>.
             </p>
           )}
         </div>
@@ -393,7 +397,13 @@ const SizeChangeFormPage = () => {
           )}
         >
           <Send className="mr-2 h-4 w-4" />
-          {submitting ? 'Đang gửi…' : isCancel ? 'Huỷ yêu cầu đổi size' : 'Gửi yêu cầu đổi size'}
+          {submitting
+            ? 'Đang gửi…'
+            : isCancel
+              ? 'Huỷ yêu cầu đổi size'
+              : existing.length > 0
+                ? 'Cập nhật yêu cầu đổi size'
+                : 'Gửi yêu cầu đổi size'}
         </Button>
       </form>
     </PageShell>
