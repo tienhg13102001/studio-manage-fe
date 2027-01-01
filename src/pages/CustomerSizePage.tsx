@@ -35,6 +35,7 @@ import type { Customer, ScheduleResponse, Student, StudentResponse } from '../ty
 import {
   Badge,
   Button,
+  Checkbox,
   ConfirmDialog,
   DataTable,
   FormField,
@@ -130,6 +131,10 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StudentResponse | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  /** Học sinh đang chọn để xoá hàng loạt (giữ nguyên khi đổi bộ lọc / tìm kiếm). */
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [importRows, setImportRows] = useState<ImportRow[]>([]);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -207,6 +212,8 @@ const CustomerSizePage = ({ customer: fixedCustomer }: CustomerSizePageProps = {
     setFilter('all');
     setTab('students');
     setSearch('');
+    setSelectedIds(new Set());
+    setConfirmBulk(false);
   }, [selectedCustomer]);
 
   useEffect(() => {
@@ -615,6 +622,65 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
     setConfirmId(null);
   };
 
+  const selectedStudents = students.filter((s) => selectedIds.has(s._id));
+  const selectStudents = (list: StudentResponse[], checked: boolean) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const s of list) {
+        if (checked) next.add(s._id);
+        else next.delete(s._id);
+      }
+      return next;
+    });
+
+  const doBulkDelete = async () => {
+    if (bulkDeleting || selectedStudents.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      const { requested, deleted } = await studentService.removeBulk(
+        selectedStudents.map((s) => s._id),
+      );
+      if (deleted < requested) {
+        toast.warn(
+          `Đã xoá ${deleted} học sinh, bỏ qua ${requested - deleted} (đã bị xoá trước đó hoặc không có quyền).`,
+        );
+      } else {
+        toast.success(`Đã xoá ${deleted} học sinh.`);
+      }
+      setSelectedIds(new Set());
+    } catch {
+      toast.error('Xoá thất bại, vui lòng thử lại.');
+    } finally {
+      setConfirmBulk(false);
+      setBulkDeleting(false);
+      // Thành công hay lỗi đều tải lại để danh sách / số đếm khớp với máy chủ
+      setReloadKey((k) => k + 1);
+    }
+  };
+
+  // Nêu tên trong hộp xác nhận: học sinh đã chọn có thể đang bị bộ lọc / tìm kiếm ẩn đi
+  const selectedNames =
+    selectedStudents
+      .slice(0, 5)
+      .map((s) => s.name)
+      .join(', ') +
+    (selectedStudents.length > 5 ? ` và ${selectedStudents.length - 5} học sinh khác` : '');
+
+  const bulkActions = (
+    <>
+      <span className="min-w-0 flex-1 text-foreground">
+        Đã chọn <b className="tabular">{selectedStudents.length}</b> học sinh
+      </span>
+      <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
+        Bỏ chọn
+      </Button>
+      <Button variant="destructive" size="sm" onClick={() => setConfirmBulk(true)}>
+        <Trash2 />
+        Xoá ({selectedStudents.length})
+      </Button>
+    </>
+  );
+
   const excelActions = (
     <>
       <Button
@@ -982,14 +1048,38 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
           {/* Mobile: nút chính trong vùng ngón cái, ngay trên thanh tab */}
           {!noSchedule && (
             <div className="pointer-events-none fixed inset-x-0 bottom-[calc(68px+max(16px,env(safe-area-inset-bottom)))] z-10 px-4 pb-3 md:hidden">
-              <Button
-                variant="gradient"
-                className="pointer-events-auto h-11 w-full shadow-[0_6px_16px_rgba(28,26,23,0.18)]"
-                onClick={openCreate}
-              >
-                <UserPlus />
-                Thêm học sinh
-              </Button>
+              {selectedStudents.length > 0 ? (
+                <div
+                  role="region"
+                  aria-label="Xoá học sinh đã chọn"
+                  className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-lg border border-foreground/20 bg-card px-3 py-1.5 text-sm shadow-[0_6px_16px_rgba(28,26,23,0.18)]"
+                >
+                  {bulkActions}
+                </div>
+              ) : (
+                <Button
+                  variant="gradient"
+                  className="pointer-events-auto h-11 w-full shadow-[0_6px_16px_rgba(28,26,23,0.18)]"
+                  onClick={openCreate}
+                >
+                  <UserPlus />
+                  Thêm học sinh
+                </Button>
+              )}
+            </div>
+          )}
+
+          {selectedStudents.length > 0 && (
+            <div
+              role="region"
+              aria-label="Xoá học sinh đã chọn"
+              className={cn(
+                'mb-3 flex items-center gap-2 rounded-lg border border-foreground/20 bg-card px-3 py-2 text-sm',
+                // Mobile đã có thanh cố định ở đáy, trừ khi lớp chưa có lịch chụp
+                !noSchedule && 'max-md:hidden',
+              )}
+            >
+              {bulkActions}
             </div>
           )}
 
@@ -1043,7 +1133,37 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
               const visibleStudents = searchKey
                 ? displayedStudents.filter((s) => foldDiacritics(s.name).includes(searchKey))
                 : displayedStudents;
+              const visibleSelected = visibleStudents.filter((s) => selectedIds.has(s._id)).length;
+              const allChecked =
+                visibleSelected > 0 && visibleSelected === visibleStudents.length
+                  ? true
+                  : visibleSelected > 0
+                    ? 'indeterminate'
+                    : false;
               const studentColumns: Column<StudentResponse>[] = [
+                {
+                  key: 'select',
+                  header: (
+                    <label className="-m-2 inline-flex cursor-pointer p-2 align-middle">
+                      <Checkbox
+                        checked={allChecked}
+                        onCheckedChange={(c) => selectStudents(visibleStudents, c === true)}
+                        aria-label="Chọn tất cả học sinh đang hiển thị"
+                      />
+                    </label>
+                  ),
+                  className: 'w-9',
+                  render: (s) => (
+                    // label nới vùng bấm: bấm lệch ô chọn không mở form sửa
+                    <label className="-m-2 inline-flex cursor-pointer p-2 align-middle">
+                      <Checkbox
+                        checked={selectedIds.has(s._id)}
+                        onCheckedChange={(c) => selectStudents([s], c === true)}
+                        aria-label={`Chọn học sinh ${s.name}`}
+                      />
+                    </label>
+                  ),
+                },
                 {
                   key: 'index',
                   header: '#',
@@ -1164,9 +1284,11 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                       columns={studentColumns}
                       onRowClick={(r) => openEdit(r)}
                       rowClassName={(s) =>
-                        duplicateNorms.has(normalizeName(s.name))
-                          ? 'bg-amber-50 hover:bg-amber-50 dark:bg-amber-500/10 dark:hover:bg-amber-500/10'
-                          : ''
+                        cn(
+                          duplicateNorms.has(normalizeName(s.name)) &&
+                            'bg-amber-50 hover:bg-amber-50 dark:bg-amber-500/10 dark:hover:bg-amber-500/10',
+                          selectedIds.has(s._id) && 'bg-muted hover:bg-muted dark:bg-muted',
+                        )
                       }
                       emptyTitle={
                         searchKey
@@ -1197,6 +1319,15 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
 
                   {/* Mobile cards */}
                   <div className="space-y-2.5 md:hidden">
+                    {visibleStudents.length > 0 && (
+                      <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 px-3.5 text-sm text-muted-foreground">
+                        <Checkbox
+                          checked={allChecked}
+                          onCheckedChange={(c) => selectStudents(visibleStudents, c === true)}
+                        />
+                        Chọn tất cả
+                      </label>
+                    )}
                     {visibleStudents.map((s) => {
                       const isDup = duplicateNorms.has(normalizeName(s.name));
                       return (
@@ -1206,9 +1337,20 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
                           className={cn(
                             'cursor-pointer space-y-3 rounded-lg border bg-card p-3.5',
                             isDup && 'border-amber-600/50 dark:border-amber-400/50',
+                            selectedIds.has(s._id) && 'border-foreground/40',
                           )}
                         >
                           <div className="flex items-center gap-3">
+                            <label
+                              className="-my-3 -ml-3.5 -mr-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Checkbox
+                                checked={selectedIds.has(s._id)}
+                                onCheckedChange={(c) => selectStudents([s], c === true)}
+                                aria-label={`Chọn học sinh ${s.name}`}
+                              />
+                            </label>
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-[13px] font-bold text-foreground">
                               {getInitials(s.name)}
                             </div>
@@ -1337,6 +1479,15 @@ ${costumeLines || `- ${totalMale} bộ nam\n- ${totalFemale} bộ nữ`}
         title="Xoá học sinh?"
         message={`Xoá ${deletingStudent?.name ?? 'học sinh này'} khỏi lớp. Không hoàn tác được.`}
         onConfirm={doDelete}
+      />
+
+      <ConfirmDialog
+        open={confirmBulk}
+        onOpenChange={(o) => !o && !bulkDeleting && setConfirmBulk(false)}
+        title={`Xoá ${selectedStudents.length} học sinh?`}
+        message={`Xoá ${selectedNames} khỏi lớp, kèm yêu cầu đổi size của họ. Không hoàn tác được.`}
+        confirmLabel={bulkDeleting ? 'Đang xoá…' : `Xoá ${selectedStudents.length} học sinh`}
+        onConfirm={doBulkDelete}
       />
 
       {/* Import preview modal */}

@@ -14,6 +14,11 @@ export const studentService = {
     api.put<ApiResponse<StudentResponse>>(`/students/${id}`, data).then((r) => r.data.data),
   remove: (id: string) =>
     api.delete<ApiResponse<null>>(`/students/${id}`).then((r) => r.data),
+  /** Xoá nhiều học sinh một lần. */
+  removeBulk: (ids: string[]) =>
+    api
+      .post<ApiResponse<{ requested: number; deleted: number }>>('/students/bulk-delete', { ids })
+      .then((r) => r.data.data),
   /** Public (no-auth) endpoint — used by the student self-entry form */
   createPublic: (data: Partial<Student>) =>
     api.post<ApiResponse<Student>>('/public/students', data).then((r) => r.data.data),
